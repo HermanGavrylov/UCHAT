@@ -1,0 +1,57 @@
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:uchat.ViewModels"
+             x:Class="uchat.Views.RegisterView"
+             x:DataType="vm:RegisterViewModel">
+
+    <Grid Background="#F5F6FA">
+        <Border Width="380"
+                Padding="35"
+                Background="White"
+                CornerRadius="16"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+
+            <StackPanel Spacing="18">
+
+                <TextBlock Text="Create Account"
+                           FontSize="28"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"/>
+
+                <TextBlock Text="Join UChat today"
+                           Foreground="Gray"
+                           HorizontalAlignment="Center"/>
+
+                <TextBox Watermark="Username"/>
+
+                <TextBox Watermark="Email address"/>
+
+                <TextBox Watermark="Password"
+                         PasswordChar="●"/>
+
+                <TextBox Watermark="Confirm password"
+                         PasswordChar="●"/>
+
+                <Button Content="Create account"
+                        Command="{Binding RegisterCommand}"
+                        HorizontalAlignment="Stretch"/>
+
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Spacing="5">
+
+                    <TextBlock Text="Already have an account?"/>
+
+                    <Button Content="Sign in"
+                            Command="{Binding GoToLoginCommand}"
+                            Padding="5,0"/>
+
+                </StackPanel>
+
+            </StackPanel>
+        </Border>
+    </Grid>
+
+</UserControl>

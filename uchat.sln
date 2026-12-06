@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Uchat.Server.Core", "Uchat.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "uchat_server", "uchat_server\uchat_server.csproj", "{43FC07E1-001F-4BE1-AEC3-C02DD89D47B3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "uchat", "uchat\uchat.csproj", "{52A37357-8527-4874-92E5-E5C632E2508D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +38,9 @@ Global
 		{43FC07E1-001F-4BE1-AEC3-C02DD89D47B3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{43FC07E1-001F-4BE1-AEC3-C02DD89D47B3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{43FC07E1-001F-4BE1-AEC3-C02DD89D47B3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{52A37357-8527-4874-92E5-E5C632E2508D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{52A37357-8527-4874-92E5-E5C632E2508D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{52A37357-8527-4874-92E5-E5C632E2508D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{52A37357-8527-4874-92E5-E5C632E2508D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

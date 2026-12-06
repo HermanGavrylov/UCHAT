@@ -1,0 +1,32 @@
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:uchat.ViewModels"
+             x:Class="uchat.Views.ChatListView"
+             x:DataType="vm:ChatListViewModel">
+
+    <Grid RowDefinitions="Auto,*"
+          Margin="30">
+
+        <TextBlock Text="Your Chats"
+                   FontSize="28"
+                   FontWeight="Bold"
+                   Margin="0,0,0,20"/>
+
+        <StackPanel Grid.Row="1"
+                    Spacing="15"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center">
+
+            <TextBlock Text="No conversations yet"
+                       FontSize="20"
+                       HorizontalAlignment="Center"/>
+
+            <Button Content="Open Chat"
+                    Command="{Binding OpenChatCommand}"/>
+
+        </StackPanel>
+
+    </Grid>
+
+</UserControl>

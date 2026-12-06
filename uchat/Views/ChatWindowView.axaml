@@ -1,0 +1,60 @@
+
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:uchat.ViewModels"
+             x:Class="uchat.Views.ChatWindowView"
+             x:DataType="vm:ChatWindowViewModel">
+
+    <Grid RowDefinitions="Auto,*,Auto"
+          Margin="25">
+
+        <!-- Chat header -->
+        <Grid ColumnDefinitions="Auto,*"
+              Margin="0,0,0,20">
+
+            <Button Content="← Back"
+                    Command="{Binding BackCommand}"
+                    VerticalAlignment="Center"/>
+
+            <TextBlock Grid.Column="1"
+                       Text="Chat with User"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       VerticalAlignment="Center"
+                       Margin="20,0,0,0"/>
+
+        </Grid>
+
+        <!-- Messages area -->
+        <Border Grid.Row="1"
+                Background="#F3F4F6"
+                CornerRadius="12"
+                Padding="20">
+
+            <TextBlock Text="No messages yet"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Foreground="#777777"
+                       FontSize="16"/>
+
+        </Border>
+
+        <!-- Message input -->
+        <Grid Grid.Row="2"
+              ColumnDefinitions="*,Auto"
+              Margin="0,15,0,0">
+
+            <TextBox Watermark="Write a message..."
+                     VerticalAlignment="Center"
+                     MinHeight="40"/>
+
+            <Button Grid.Column="1"
+                    Content="Send"
+                    Margin="10,0,0,0"
+                    VerticalAlignment="Center"/>
+
+        </Grid>
+
+    </Grid>
+
+</UserControl>
