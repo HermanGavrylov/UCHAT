@@ -25,10 +25,33 @@ namespace Uchat.Server.Core.Daemon
 
         public static void RunDaemon(int port)
         {
+            using var cts = new CancellationTokenSource();
             using var sighup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, ctx => ctx.Cancel = true);
+            using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx =>
+            {
+                ctx.Cancel = true;
+                cts.Cancel();
+            });
+
             var listener = new TcpListener(IPAddress.Any, port);
             listener.Start();
-            Thread.Sleep(Timeout.Infinite);
+            try { AcceptLoopAsync(listener, cts.Token).GetAwaiter().GetResult(); }
+            finally { listener.Stop(); }
         }
+
+        private static async Task AcceptLoopAsync(TcpListener listener, CancellationToken ct)
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await listener.AcceptTcpClientAsync(ct); }
+                catch (OperationCanceledException) { break; }
+
+                var conn = new ClientConnection(client, ct);
+                _ = Task.Run(() => conn.RunAsync(HandleAsync));
+            }
+        }
+        private static Task HandleAsync(ClientConnection conn, Uchat.Shared.Protocol.Envelope env)
+            => conn.SendAsync(env);
     }
 }
