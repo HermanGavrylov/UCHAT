@@ -457,4 +457,5 @@ $RECYCLE.BIN/
 # SQLite databases
 *.db
 *.db-shm
-*.db-wal
+*.db-wal*.db*
+*.db*

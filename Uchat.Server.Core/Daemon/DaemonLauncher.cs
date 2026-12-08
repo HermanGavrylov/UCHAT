@@ -34,6 +34,8 @@ namespace Uchat.Server.Core.Daemon
             });
 
             var listener = new TcpListener(IPAddress.Any, port);
+            var db = new Uchat.Server.Data.Database("uchat.db");
+            db.EnsureCreated();
             listener.Start();
             try { AcceptLoopAsync(listener, cts.Token).GetAwaiter().GetResult(); }
             finally { listener.Stop(); }
