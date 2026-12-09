@@ -1,8 +1,12 @@
 
+using uchat.Services;
+
 namespace uchat.ViewModels;
 
 public class MainViewModel : ViewModelBase
 {
+    private readonly IAuthenticationService _authService;
+
     private ViewModelBase? _currentViewModel;
 
     public ViewModelBase? CurrentViewModel
@@ -13,6 +17,8 @@ public class MainViewModel : ViewModelBase
 
     public MainViewModel()
     {
+        _authService = new FakeAuthenticationService();
+
         ShowLogin();
     }
 
@@ -28,13 +34,16 @@ public class MainViewModel : ViewModelBase
     private void ShowLogin()
     {
         NavigateTo(new LoginViewModel(
+            _authService,
             ShowChatList,
             ShowRegister));
     }
 
     private void ShowRegister()
     {
-        NavigateTo(new RegisterViewModel(ShowLogin));
+        NavigateTo(new RegisterViewModel(
+            _authService,
+            ShowLogin));
     }
 
     private void ShowChatList()

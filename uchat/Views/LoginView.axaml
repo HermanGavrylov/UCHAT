@@ -1,11 +1,13 @@
 
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:vm="using:uchat.ViewModels"
              x:Class="uchat.Views.LoginView"
              x:DataType="vm:LoginViewModel">
 
     <Grid Background="#F5F6FA">
+
         <Border Width="380"
                 Padding="35"
                 Background="White"
@@ -18,35 +20,55 @@
                 <TextBlock Text="Welcome to UChat"
                            FontSize="28"
                            FontWeight="Bold"
+                           Foreground="#171717"
                            HorizontalAlignment="Center"/>
 
                 <TextBlock Text="Sign in to continue"
-                           Foreground="Gray"
+                           Foreground="#777777"
                            HorizontalAlignment="Center"/>
 
-                <TextBox Watermark="Username"/>
+                <TextBox Watermark="Username"
+                         Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"/>
 
                 <TextBox Watermark="Password"
-                         PasswordChar="●"/>
+                         PasswordChar="●"
+                         Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#DC2626"
+                           TextWrapping="Wrap"/>
 
                 <Button Content="Sign in"
                         Command="{Binding LoginCommand}"
-                        HorizontalAlignment="Stretch"/>
+                        IsEnabled="{Binding IsBusy, Converter={x:Static converters:BoolConverters.Not}}"
+                        Background="#2563EB"
+                        Foreground="White"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Height="42"
+                        FontWeight="SemiBold"/>
 
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Center"
                             Spacing="5">
 
-                    <TextBlock Text="Don't have an account?"/>
+                    <TextBlock Text="Don't have an account?"
+                               Foreground="#555555"
+                               VerticalAlignment="Center"/>
 
                     <Button Content="Register"
                             Command="{Binding GoToRegisterCommand}"
-                            Padding="5,0"/>
+                            Background="Transparent"
+                            Foreground="#2563EB"
+                            Padding="5,0"
+                            VerticalAlignment="Center"/>
 
                 </StackPanel>
 
             </StackPanel>
+
         </Border>
+
     </Grid>
 
 </UserControl>

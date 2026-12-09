@@ -8,7 +8,6 @@
     <Grid RowDefinitions="Auto,*,Auto"
           Margin="25">
 
-        <!-- Chat header -->
         <Grid ColumnDefinitions="Auto,*"
               Margin="0,0,0,20">
 
@@ -25,7 +24,6 @@
 
         </Grid>
 
-        <!-- Messages area -->
         <Border Grid.Row="1"
                 Background="#F3F4F6"
                 CornerRadius="12"
@@ -39,7 +37,6 @@
 
         </Border>
 
-        <!-- Message input -->
         <Grid Grid.Row="2"
               ColumnDefinitions="*,Auto"
               Margin="0,15,0,0">
