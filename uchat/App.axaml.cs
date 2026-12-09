@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using uchat.ViewModels;
+using uchat.Services;
 using uchat.Views;
 
 namespace uchat;
@@ -13,16 +14,22 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
     }
 
-    public override void OnFrameworkInitializationCompleted()
+  public override void OnFrameworkInitializationCompleted()
+{
+    if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+        ServerEndpoint.TryParse(desktop.Args, out ServerEndpoint? endpoint))
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = new MainViewModel(),
-            };
-        }
+        var connection = new ClientConnectionService(endpoint);
+        var main = new MainViewModel(new TcpAuthenticationService(connection));
 
-        base.OnFrameworkInitializationCompleted();
+        desktop.MainWindow = new MainWindow { DataContext = main };
+        desktop.Exit += (_, _) =>
+        {
+            main.Dispose();
+            connection.Dispose();
+        };
     }
+
+    base.OnFrameworkInitializationCompleted();
+}
 }

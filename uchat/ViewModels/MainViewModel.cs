@@ -15,12 +15,12 @@ public class MainViewModel : ViewModelBase
         private set => SetProperty(ref _currentViewModel, value);
     }
 
-    public MainViewModel()
-    {
-        _authService = new FakeAuthenticationService();
+    public MainViewModel(IAuthenticationService authService)
+{
+    _authService = authService;
 
-        ShowLogin();
-    }
+    ShowLogin();
+}
 
     private void NavigateTo(ViewModelBase viewModel)
     {

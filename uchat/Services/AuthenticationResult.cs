@@ -11,10 +11,13 @@ public enum AuthenticationError
     Unknown
 }
 
-public record AuthenticationResult(bool Success, AuthenticationError Error)
+public record AuthenticationResult(
+    bool Success,
+    AuthenticationError Error,
+    AuthenticatedUser? User = null)
 {
-    public static AuthenticationResult Successful() =>
-        new(true, AuthenticationError.None);
+    public static AuthenticationResult Successful(AuthenticatedUser user) =>
+        new(true, AuthenticationError.None, user);
 
     public static AuthenticationResult Failed(AuthenticationError error) =>
         new(false, error);

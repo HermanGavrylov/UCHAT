@@ -27,7 +27,7 @@ public static class FrameIo
     {
         byte[] header = new byte[HeaderSize];
         try { await stream.ReadExactlyAsync(header, ct); }
-        catch (EndOfStreamException) { return null; } // client disconnected
+        catch (EndOfStreamException) { return null; }  
 
         int length = BinaryPrimitives.ReadInt32BigEndian(header);
         if (length <= 0 || length > MaxFrameSize)
@@ -35,7 +35,7 @@ public static class FrameIo
 
         byte[] body = new byte[length];
         try { await stream.ReadExactlyAsync(body, ct); }
-        catch (EndOfStreamException) { return null; } // dropped mid-frame
+        catch (EndOfStreamException) { return null; } 
 
         Envelope? env;
         try { env = JsonSerializer.Deserialize<Envelope>(body, Options); }
