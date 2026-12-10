@@ -11,6 +11,8 @@ public class MainViewModel : ViewModelBase
 
     private AuthenticatedUser? _currentUser;
 
+    private IChatService? _chatService;
+
     public ViewModelBase? CurrentViewModel
     {
         get => _currentViewModel;
@@ -51,6 +53,7 @@ public class MainViewModel : ViewModelBase
     private void ShowChatList(AuthenticatedUser user)
     {
         _currentUser = user;
+        _chatService ??= new FakeChatService(user);
         NavigateTo(new ChatListViewModel(ShowChatWindow));
     }
 
