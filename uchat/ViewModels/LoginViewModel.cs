@@ -7,10 +7,10 @@ namespace uchat.ViewModels;
 public partial class LoginViewModel : AuthViewModelBase
 {
     private readonly IAuthenticationService _authService;
-    private readonly Action _onLogin;
+    private readonly Action<AuthenticatedUser> _onLogin;
     private readonly Action _onRegister;
 
-    public LoginViewModel(IAuthenticationService authService, Action onLogin, Action onRegister)
+    public LoginViewModel(IAuthenticationService authService, Action<AuthenticatedUser> onLogin, Action onRegister)
     {
         _authService = authService;
         _onLogin = onLogin;
@@ -31,7 +31,7 @@ public partial class LoginViewModel : AuthViewModelBase
         if (result is { Success: true })
         {
             Password = string.Empty;
-            _onLogin();
+            _onLogin(result.User!);
         }
     }
 

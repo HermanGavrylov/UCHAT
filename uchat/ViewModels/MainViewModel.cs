@@ -9,6 +9,8 @@ public class MainViewModel : ViewModelBase
 
     private ViewModelBase? _currentViewModel;
 
+    private AuthenticatedUser? _currentUser;
+
     public ViewModelBase? CurrentViewModel
     {
         get => _currentViewModel;
@@ -16,11 +18,11 @@ public class MainViewModel : ViewModelBase
     }
 
     public MainViewModel(IAuthenticationService authService)
-{
-    _authService = authService;
+    {
+        _authService = authService;
 
-    ShowLogin();
-}
+        ShowLogin();
+    }
 
     private void NavigateTo(ViewModelBase viewModel)
     {
@@ -46,14 +48,15 @@ public class MainViewModel : ViewModelBase
             ShowLogin));
     }
 
-    private void ShowChatList()
+    private void ShowChatList(AuthenticatedUser user)
     {
+        _currentUser = user;
         NavigateTo(new ChatListViewModel(ShowChatWindow));
     }
 
     private void ShowChatWindow()
     {
-        NavigateTo(new ChatWindowViewModel(ShowChatList));
+        NavigateTo(new ChatWindowViewModel(() => ShowChatList(_currentUser!)));
     }
 
     protected override void Dispose(bool disposing)

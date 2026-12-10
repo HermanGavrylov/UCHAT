@@ -29,9 +29,9 @@ public sealed class TcpAuthenticationService : IAuthenticationService
 
             return response.Type switch
             {
-                OkType    => AuthenticationResult.Successful(),
+                OkType => AuthenticationResult.Successful(new AuthenticatedUser(ReadUserId(response), username)),
                 ErrorType => AuthenticationResult.Failed(MapError(response)),
-                _         => AuthenticationResult.Failed(AuthenticationError.Unknown)
+                _ => AuthenticationResult.Failed(AuthenticationError.Unknown)
             };
         }
         catch (ConnectionException)
@@ -53,9 +53,12 @@ public sealed class TcpAuthenticationService : IAuthenticationService
         return code switch
         {
             "invalid_credentials" => AuthenticationError.InvalidCredentials,
-            "username_taken"      => AuthenticationError.UsernameTaken,
-            "bad_request"         => AuthenticationError.ValidationFailed,
-            _                     => AuthenticationError.Unknown
+            "username_taken" => AuthenticationError.UsernameTaken,
+            "bad_request" => AuthenticationError.ValidationFailed,
+            _ => AuthenticationError.Unknown
         };
     }
+
+    private static long ReadUserId(Envelope response) =>
+        response.Payload!.Value.GetProperty("userId").GetInt64();
 }
