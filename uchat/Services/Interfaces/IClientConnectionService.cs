@@ -7,6 +7,7 @@ public interface IClientConnectionService : IDisposable
     ConnectionState State { get; }
 
     event EventHandler<ConnectionState>? StateChanged;
+    event EventHandler<Envelope>? PushReceived;
 
     Task ConnectAsync(CancellationToken ct = default);
 

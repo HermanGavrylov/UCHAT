@@ -14,19 +14,21 @@ public sealed class ClientConnectionService : IClientConnectionService
     private readonly ServerEndpoint _endpoint;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<Envelope>> _pending = new();
     private readonly SemaphoreSlim _connectLock = new(1, 1);
-    private readonly SemaphoreSlim _writeLock = new(1, 1); 
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
 
     private TcpClient? _tcp;
     private NetworkStream? _stream;
     private long _nextId;
     private int _disposed;
-    private int _state; 
+    private int _state;
 
     public ClientConnectionService(ServerEndpoint endpoint) => _endpoint = endpoint;
 
     public ConnectionState State => (ConnectionState)Volatile.Read(ref _state);
     public event EventHandler<ConnectionState>? StateChanged;
+
+    public event EventHandler<Envelope>? PushReceived;
 
     public async Task ConnectAsync(CancellationToken ct = default)
     {
@@ -62,7 +64,7 @@ public sealed class ClientConnectionService : IClientConnectionService
             _tcp = tcp;
             _stream = stream;
             SetState(ConnectionState.Connected);
-            _ = ReadLoopAsync(stream, _lifetime.Token); 
+            _ = ReadLoopAsync(stream, _lifetime.Token);
         }
         finally
         {
@@ -95,7 +97,7 @@ public sealed class ClientConnectionService : IClientConnectionService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            Teardown(stream); 
+            Teardown(stream);
             throw new ConnectionException("The server did not answer in time.");
         }
         catch (Exception ex) when (ex is IOException or SocketException
@@ -119,7 +121,9 @@ public sealed class ClientConnectionService : IClientConnectionService
                 if (envelope is null)
                     break;
 
-                if (envelope.RequestId is { } id && _pending.TryRemove(id, out var tcs))
+                if (string.IsNullOrEmpty(envelope.RequestId))
+                    PushReceived?.Invoke(this, envelope);
+                else if (_pending.TryRemove(envelope.RequestId, out var tcs))
                     tcs.TrySetResult(envelope);
             }
         }
@@ -139,7 +143,7 @@ public sealed class ClientConnectionService : IClientConnectionService
             !ReferenceEquals(Interlocked.CompareExchange(ref _stream, null, owner), owner))
             return;
 
-        Interlocked.Exchange(ref _tcp, null)?.Dispose(); 
+        Interlocked.Exchange(ref _tcp, null)?.Dispose();
 
         foreach (string key in _pending.Keys)
             if (_pending.TryRemove(key, out var tcs))
@@ -162,6 +166,7 @@ public sealed class ClientConnectionService : IClientConnectionService
         _lifetime.Cancel();
         Teardown(_stream);
         StateChanged = null;
+        PushReceived = null;
         _connectLock.Dispose();
         _writeLock.Dispose();
         _lifetime.Dispose();
