@@ -1,5 +1,5 @@
-
 using uchat.Services;
+using uchat.Models;
 
 namespace uchat.ViewModels;
 
@@ -54,10 +54,10 @@ public class MainViewModel : ViewModelBase
     {
         _currentUser = user;
         _chatService ??= new FakeChatService(user);
-        NavigateTo(new ChatListViewModel(ShowChatWindow));
+        NavigateTo(new ChatListViewModel(_chatService, ShowChatWindow));
     }
 
-    private void ShowChatWindow()
+    private void ShowChatWindow(ConversationSummary conversation)
     {
         NavigateTo(new ChatWindowViewModel(() => ShowChatList(_currentUser!)));
     }
