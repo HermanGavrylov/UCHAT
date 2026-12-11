@@ -59,7 +59,11 @@ public class MainViewModel : ViewModelBase
 
     private void ShowChatWindow(ConversationSummary conversation)
     {
-        NavigateTo(new ChatWindowViewModel(() => ShowChatList(_currentUser!)));
+        NavigateTo(new ChatWindowViewModel(
+    _chatService!,
+    conversation,
+    _currentUser!,
+    () => ShowChatList(_currentUser!)));
     }
 
     protected override void Dispose(bool disposing)
