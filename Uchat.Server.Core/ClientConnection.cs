@@ -8,6 +8,13 @@ public sealed class ClientConnection : IAsyncDisposable
     private readonly NetworkStream _stream;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly CancellationTokenSource _cts;
+    
+    public long? AuthenticatedUserId { get; private set; }
+
+    public void Authenticate(long userId)
+    {
+        AuthenticatedUserId = userId;
+    }
 
     public ClientConnection(TcpClient client, CancellationToken serverToken)
     {

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Uchat.Shared.Protocol;
 using Uchat.Server.Data;
@@ -26,10 +27,43 @@ namespace Uchat.Server.Core.Daemon
             return child.Id;
         }
 
+        private static readonly ConcurrentDictionary<
+    long,
+    ConcurrentDictionary<ClientConnection, byte>
+> _onlineUsers = new();
+
+        private static void RegisterConnection(ClientConnection conn)
+        {
+            if (conn.AuthenticatedUserId is not long userId)
+                return;
+
+            var connections = _onlineUsers.GetOrAdd(
+                userId,
+                _ => new ConcurrentDictionary<ClientConnection, byte>());
+
+            connections.TryAdd(conn, 0);
+        }
+
+        private static void RemoveConnection(ClientConnection conn)
+        {
+            if (conn.AuthenticatedUserId is not long userId)
+                return;
+
+            if (_onlineUsers.TryGetValue(userId, out var connections))
+                connections.TryRemove(conn, out _);
+        }
+
         public static void RunDaemon(int port)
         {
             using var cts = new CancellationTokenSource();
-            using var sighup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, ctx => ctx.Cancel = true);
+            using var sighup = PosixSignalRegistration.Create(
+                                PosixSignal.SIGHUP,
+                                ctx =>
+                                {
+                                    ctx.Cancel = true;
+                                    cts.Cancel();
+                                }
+            );
             using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx =>
             {
                 ctx.Cancel = true;
@@ -40,6 +74,8 @@ namespace Uchat.Server.Core.Daemon
             var db = new Uchat.Server.Data.Database("uchat.db");
             db.EnsureCreated();
             _users = new UserRepository(db);
+            _conversations = new ConversationRepository(db);
+            _messages = new MessageRepository(db);
             listener.Start();
             try { AcceptLoopAsync(listener, cts.Token).GetAwaiter().GetResult(); }
             finally { listener.Stop(); }
@@ -54,13 +90,33 @@ namespace Uchat.Server.Core.Daemon
                 catch (OperationCanceledException) { break; }
 
                 var conn = new ClientConnection(client, ct);
-                _ = Task.Run(() => conn.RunAsync(HandleAsync));
+                _ = Task.Run(async () =>
+{
+    try
+    {
+        await conn.RunAsync(HandleAsync);
+    }
+    finally
+    {
+        RemoveConnection(conn);
+    }
+});
             }
         }
         private static UserRepository _users = null!;
+        private static ConversationRepository _conversations = null!;
+        private static MessageRepository _messages = null!;
 
         private record AuthPayload(string Username, string Password);
-        private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+        private record CreateConversationPayload(long UserId);
+        private record SendMessagePayload(long ConversationId, string Text);
+        private record HistoryPayload(long ConversationId, long AfterSequence);
+        private static readonly JsonSerializerOptions Json = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        };
+
 
         private static Task HandleAsync(ClientConnection conn, Envelope env)
         {
@@ -68,22 +124,186 @@ namespace Uchat.Server.Core.Daemon
             {
                 case "register":
                 case "login":
-                    var p = env.Payload?.Deserialize<AuthPayload>(Json);
-                    if (p is null || string.IsNullOrWhiteSpace(p.Username) || p.Password is not { Length: >= 6 })
-                        return Reply(conn, env, "error", new { code = "bad_request", message = "Username and password (6+) required" });
-                    long? id = env.Type == "register" ? _users.Register(p.Username.Trim(), p.Password)
-                                                      : _users.Login(p.Username.Trim(), p.Password);
-                    return id is null
-                        ? Reply(conn, env, "error", env.Type == "register"
-                            ? new { code = "username_taken", message = "Username already exists" }
-                            : new { code = "invalid_credentials", message = "Wrong username or password" })
-                        : Reply(conn, env, "ok", new { userId = id });
+                    {
+                        var p = env.Payload?.Deserialize<AuthPayload>(Json);
+
+                        if (p is null ||
+                            string.IsNullOrWhiteSpace(p.Username) ||
+                            p.Password is not { Length: >= 6 })
+                        {
+                            return Reply(conn, env, "error",
+                                new { code = "bad_request" });
+                        }
+
+                        long? id = env.Type == "register"
+                            ? _users.Register(p.Username.Trim(), p.Password)
+                            : _users.Login(p.Username.Trim(), p.Password);
+
+                        if (id is null)
+                        {
+                            return Reply(conn, env, "error",
+                                new
+                                {
+                                    code = env.Type == "register"
+                                        ? "username_taken"
+                                        : "invalid_credentials"
+                                });
+                        }
+
+                        conn.Authenticate(id.Value);
+                        RegisterConnection(conn);
+
+                        return Reply(conn, env, "ok",
+                            new { userId = id.Value });
+                    }
+
+                case "create_conversation":
+                    {
+                        if (conn.AuthenticatedUserId is not long currentUserId)
+                            return Unauthorized(conn, env);
+
+                        var p = env.Payload?.Deserialize<CreateConversationPayload>(Json);
+
+                        if (p is null || p.UserId <= 0 || p.UserId == currentUserId)
+                            return BadRequest(conn, env);
+
+                        try
+                        {
+                            long conversationId =
+                                _conversations.GetOrCreateDirect(currentUserId, p.UserId);
+
+                            return Reply(conn, env, "ok",
+                                new { conversationId });
+                        }
+                        catch (Exception ex) when (
+                            ex is Microsoft.Data.Sqlite.SqliteException)
+                        {
+                            return BadRequest(conn, env);
+                        }
+                    }
+
+                case "send_message":
+                    return HandleSendMessageAsync(conn, env);
+
+                case "get_history":
+                    {
+                        if (conn.AuthenticatedUserId is not long currentUserId)
+                            return Unauthorized(conn, env);
+
+                        var p = env.Payload?.Deserialize<HistoryPayload>(Json);
+
+                        if (p is null ||
+                            p.ConversationId <= 0 ||
+                            p.AfterSequence < 0)
+                        {
+                            return BadRequest(conn, env);
+                        }
+
+                        try
+                        {
+                            var messages = _messages.GetHistory(
+                                p.ConversationId,
+                                currentUserId,
+                                p.AfterSequence);
+
+                            return Reply(conn, env, "ok",
+                                new { messages });
+                        }
+                        catch (UnauthorizedAccessException)
+                        {
+                            return Unauthorized(conn, env);
+                        }
+                    }
+
                 default:
-                    return Reply(conn, env, "error", new { code = "unknown_type", message = env.Type });
+                    return Reply(conn, env, "error",
+                        new { code = "unknown_type", message = env.Type });
             }
         }
 
-        private static Task Reply(ClientConnection conn, Envelope req, string type, object payload) =>
-            conn.SendAsync(new Envelope(type, req.RequestId, JsonSerializer.SerializeToElement(payload)));
+        private static async Task HandleSendMessageAsync(
+    ClientConnection conn,
+    Envelope env)
+        {
+            if (conn.AuthenticatedUserId is not long currentUserId)
+            {
+                await Unauthorized(conn, env);
+                return;
+            }
+
+            var p = env.Payload?.Deserialize<SendMessagePayload>(Json);
+
+            if (p is null ||
+                p.ConversationId <= 0 ||
+                string.IsNullOrWhiteSpace(p.Text))
+            {
+                await BadRequest(conn, env);
+                return;
+            }
+
+            try
+            {
+                var message = _messages.SaveMessage(
+                    p.ConversationId,
+                    currentUserId,
+                    p.Text);
+
+                var members = _conversations.GetMemberIds(p.ConversationId);
+
+                var notification = new Envelope(
+                    "new_message",
+                    "",
+                    JsonSerializer.SerializeToElement(message, Json));
+
+                foreach (long memberId in members)
+                {
+                    if (memberId == currentUserId)
+                        continue;
+
+                    if (!_onlineUsers.TryGetValue(memberId, out var connections))
+                        continue;
+
+                    foreach (var recipient in connections.Keys)
+                    {
+                        try
+                        {
+                            await recipient.SendAsync(notification);
+                        }
+                        catch (Exception ex) when (
+                            ex is IOException or
+                            SocketException or
+                            ObjectDisposedException or
+                            OperationCanceledException)
+                        {
+                        }
+                    }
+                }
+
+                await Reply(conn, env, "ok", message);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                await Unauthorized(conn, env);
+            }
+        }
+
+        private static Task Unauthorized(ClientConnection conn, Envelope env) =>
+            Reply(conn, env, "error",
+                new { code = "unauthorized" });
+
+        private static Task BadRequest(ClientConnection conn, Envelope env) =>
+            Reply(conn, env, "error",
+                new { code = "bad_request" });
+
+
+        private static Task Reply(
+    ClientConnection conn,
+    Envelope req,
+    string type,
+    object payload) =>
+    conn.SendAsync(new Envelope(
+        type,
+        req.RequestId,
+        JsonSerializer.SerializeToElement(payload, Json)));
     }
 }

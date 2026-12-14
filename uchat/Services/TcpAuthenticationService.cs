@@ -1,3 +1,4 @@
+
 using System.Text.Json;
 using Uchat.Shared.Protocol;
 
@@ -12,7 +13,8 @@ public sealed class TcpAuthenticationService : IAuthenticationService
 
     private readonly IClientConnectionService _connection;
 
-    public TcpAuthenticationService(IClientConnectionService connection) => _connection = connection;
+    public TcpAuthenticationService(IClientConnectionService connection) =>
+        _connection = connection;
 
     public Task<AuthenticationResult> LoginAsync(string username, string password) =>
         SendAsync(LoginType, username, password);
@@ -20,29 +22,48 @@ public sealed class TcpAuthenticationService : IAuthenticationService
     public Task<AuthenticationResult> RegisterAsync(string username, string password) =>
         SendAsync(RegisterType, username, password);
 
-    private async Task<AuthenticationResult> SendAsync(string type, string username, string password)
+    private async Task<AuthenticationResult> SendAsync(
+        string type,
+        string username,
+        string password)
     {
         try
         {
             await _connection.ConnectAsync();
-            Envelope response = await _connection.SendRequestAsync(type, new { username, password });
 
-            return response.Type switch
+            Envelope response = await _connection.SendRequestAsync(
+                type,
+                new { username, password });
+
+            if (response.Type == OkType)
             {
-                OkType    => AuthenticationResult.Successful(),
-                ErrorType => AuthenticationResult.Failed(MapError(response)),
-                _         => AuthenticationResult.Failed(AuthenticationError.Unknown)
-            };
+                if (response.Payload is not { ValueKind: JsonValueKind.Object } payload ||
+                    !payload.TryGetProperty("userId", out JsonElement idElement) ||
+                    !idElement.TryGetInt64(out long userId))
+                {
+                    return AuthenticationResult.Failed(AuthenticationError.Unknown);
+                }
+
+                return AuthenticationResult.Successful(
+                    new AuthenticatedUser(userId, username.Trim()));
+            }
+
+            if (response.Type == ErrorType)
+                return AuthenticationResult.Failed(MapError(response));
+
+            return AuthenticationResult.Failed(AuthenticationError.Unknown);
         }
         catch (ConnectionException)
         {
-            return AuthenticationResult.Failed(AuthenticationError.ServerUnavailable);
+            return AuthenticationResult.Failed(
+                AuthenticationError.ServerUnavailable);
         }
     }
 
     private static AuthenticationError MapError(Envelope response)
     {
         string? code = null;
+
         if (response.Payload is { ValueKind: JsonValueKind.Object } payload &&
             payload.TryGetProperty("code", out JsonElement value) &&
             value.ValueKind == JsonValueKind.String)
@@ -53,9 +74,9 @@ public sealed class TcpAuthenticationService : IAuthenticationService
         return code switch
         {
             "invalid_credentials" => AuthenticationError.InvalidCredentials,
-            "username_taken"      => AuthenticationError.UsernameTaken,
-            "bad_request"         => AuthenticationError.ValidationFailed,
-            _                     => AuthenticationError.Unknown
+            "username_taken" => AuthenticationError.UsernameTaken,
+            "bad_request" => AuthenticationError.ValidationFailed,
+            _ => AuthenticationError.Unknown
         };
     }
 }
