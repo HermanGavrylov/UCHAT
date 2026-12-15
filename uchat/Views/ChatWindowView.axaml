@@ -1,63 +1,139 @@
+
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:uchat.ViewModels"
              x:Class="uchat.Views.ChatWindowView"
              x:DataType="vm:ChatWindowViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="25">
+    <Grid RowDefinitions="Auto,*,Auto,Auto"
+          Margin="25"
+          Background="#F8FAFC">
 
-        <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,20">
-            <Button Content="← Back" Command="{Binding BackCommand}" VerticalAlignment="Center"/>
-            <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="22" FontWeight="Bold"
-                       VerticalAlignment="Center" Margin="20,0,0,0"/>
+        <Grid ColumnDefinitions="Auto,*"
+              Margin="0,0,0,20">
+
+            <Button Content="← Back"
+                    Command="{Binding BackCommand}"
+                    Background="#E5E7EB"
+                    Foreground="#111827"
+                    CornerRadius="8"
+                    Padding="14,8"/>
+
+            <TextBlock Grid.Column="1"
+                       Text="{Binding Title}"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="#111827"
+                       VerticalAlignment="Center"
+                       Margin="20,0,0,0"/>
         </Grid>
 
-        <Border Grid.Row="1" Background="#F3F4F6" CornerRadius="12" Padding="10">
+        <Border Grid.Row="1"
+                Background="#EDF1F5"
+                CornerRadius="16"
+                Padding="15">
+
             <ScrollViewer>
                 <ItemsControl ItemsSource="{Binding Messages}">
+
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ChatMessageItem">
-                            <Panel>
-                                <Border IsVisible="{Binding IsMine}" Background="#DCF8C6"
+
+                            <Grid>
+                                <Border IsVisible="{Binding IsMine}"
+                                        Background="#D1FAE5"
                                         HorizontalAlignment="Right"
-                                        CornerRadius="10" Padding="10,6" Margin="0,4" MaxWidth="400">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding SenderName}" FontWeight="SemiBold" FontSize="12"/>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#777777"
+                                        CornerRadius="16,16,4,16"
+                                        Padding="13,9"
+                                        Margin="0,5"
+                                        MaxWidth="450">
+
+                                    <StackPanel Spacing="5">
+                                        <TextBlock Text="{Binding SenderName}"
+                                                   Foreground="#166534"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"/>
+
+                                        <TextBlock Text="{Binding Text}"
+                                                   Foreground="#000000"
+                                                   FontSize="15"
+                                                   TextWrapping="Wrap"/>
+
+                                        <TextBlock Text="{Binding Time}"
+                                                   Foreground="#4B5563"
+                                                   FontSize="11"
                                                    HorizontalAlignment="Right"/>
                                     </StackPanel>
                                 </Border>
-                                <Border IsVisible="{Binding !IsMine}" Background="White"
+
+                                <Border IsVisible="{Binding !IsMine}"
+                                        Background="#FFFFFF"
                                         HorizontalAlignment="Left"
-                                        CornerRadius="10" Padding="10,6" Margin="0,4" MaxWidth="400">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding SenderName}" FontWeight="SemiBold" FontSize="12"/>
-                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#777777"
+                                        CornerRadius="16,16,16,4"
+                                        Padding="13,9"
+                                        Margin="0,5"
+                                        MaxWidth="450">
+
+                                    <StackPanel Spacing="5">
+                                        <TextBlock Text="{Binding SenderName}"
+                                                   Foreground="#2563EB"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"/>
+
+                                        <TextBlock Text="{Binding Text}"
+                                                   Foreground="#000000"
+                                                   FontSize="15"
+                                                   TextWrapping="Wrap"/>
+
+                                        <TextBlock Text="{Binding Time}"
+                                                   Foreground="#6B7280"
+                                                   FontSize="11"
                                                    HorizontalAlignment="Right"/>
                                     </StackPanel>
                                 </Border>
-                            </Panel>
+                            </Grid>
+
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
         </Border>
 
-        <TextBlock Grid.Row="2" Text="{Binding StatusMessage}" Foreground="#C0392B" Margin="0,8,0,0"/>
+        <TextBlock Grid.Row="2"
+                   Text="{Binding StatusMessage}"
+                   Foreground="#DC2626"
+                   Margin="0,8,0,0"/>
 
-        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
-            <TextBox Text="{Binding Draft}" Watermark="Write a message..." MinHeight="40"
+        <Grid Grid.Row="3"
+              ColumnDefinitions="*,Auto"
+              Margin="0,12,0,0">
+
+            <TextBox Text="{Binding Draft}"
+                     Watermark="Write a message..."
+                     MinHeight="44"
+                     Background="#FFFFFF"
+                     Foreground="#000000"
+                     BorderBrush="#CBD5E1"
+                     CornerRadius="12"
+                     Padding="12"
                      VerticalAlignment="Center">
+
                 <TextBox.KeyBindings>
-                    <KeyBinding Gesture="Enter" Command="{Binding SendCommand}"/>
+                    <KeyBinding Gesture="Enter"
+                                Command="{Binding SendCommand}"/>
                 </TextBox.KeyBindings>
             </TextBox>
-            <Button Grid.Column="1" Content="Send" Margin="10,0,0,0" VerticalAlignment="Center"
+
+            <Button Grid.Column="1"
+                    Content="Send"
+                    Margin="10,0,0,0"
+                    Background="#2563EB"
+                    Foreground="#FFFFFF"
+                    CornerRadius="12"
+                    Padding="22,10"
+                    VerticalAlignment="Center"
                     Command="{Binding SendCommand}"/>
         </Grid>
 
     </Grid>
-
 </UserControl>

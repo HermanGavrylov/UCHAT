@@ -61,8 +61,8 @@ public partial class ChatListViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Debug.WriteLine(ex);
-            StatusMessage = "Search failed.";
+            Debug.WriteLine($"SEARCH ERROR: {ex}");
+            StatusMessage = $"Search failed: {ex.Message}";
         }
     }
 

@@ -1,3 +1,4 @@
+
 using System.Text.Json;
 using uchat.Models;
 using Uchat.Shared.Protocol;
@@ -6,7 +7,11 @@ namespace uchat.Services;
 
 public sealed class TcpChatService : IChatService, IDisposable
 {
-    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     private readonly IClientConnectionService _connection;
 
     public TcpChatService(IClientConnectionService connection)
@@ -16,59 +21,113 @@ public sealed class TcpChatService : IChatService, IDisposable
     }
 
     public event EventHandler<ChatMessage>? MessageReceived;
+    public event EventHandler<ChatChange>? MessageChanged;
 
     public async Task<IReadOnlyList<UserSummary>> SearchUsersAsync(string query)
     {
-        JsonElement body = await RequestAsync("search_users", new { query });
-        return body.GetProperty("users").Deserialize<List<UserSummary>>(Json)!;
+        JsonElement body = await RequestAsync(
+            "search_users",
+            new { query });
+
+        return body.GetProperty("users")
+            .Deserialize<List<UserSummary>>(Json)!;
     }
 
     public async Task<IReadOnlyList<ConversationSummary>> ListConversationsAsync()
     {
-        JsonElement body = await RequestAsync("list_conversations", null);
-        return body.GetProperty("conversations").Deserialize<List<ConversationSummary>>(Json)!;
+        JsonElement body = await RequestAsync(
+            "list_conversations",
+            null);
+
+        return body.GetProperty("conversations")
+            .Deserialize<List<ConversationSummary>>(Json)!;
     }
 
     public async Task<ConversationSummary> OpenConversationAsync(long userId)
     {
-        JsonElement body = await RequestAsync("open_conversation", new { userId });
+        JsonElement body = await RequestAsync(
+            "open_conversation",
+            new { userId });
+
         return body.Deserialize<ConversationSummary>(Json)!;
     }
 
-    public async Task<ChatMessage> SendMessageAsync(long conversationId, string text)
+    public async Task<ChatMessage> SendMessageAsync(
+        long conversationId,
+        string text)
     {
-        JsonElement body = await RequestAsync("send_message", new { conversationId, text });
-        return body.GetProperty("message").Deserialize<MessageDto>(Json)!.ToModel();
+        JsonElement body = await RequestAsync(
+            "send_message",
+            new { conversationId, text });
+
+        return MessageDto.FromJson(body).ToModel();
     }
 
-    public async Task<IReadOnlyList<ChatMessage>> GetHistoryAsync(long conversationId, long afterSeq)
+    public async Task<IReadOnlyList<ChatChange>> GetHistoryAsync(
+        long conversationId,
+        long afterSeq)
     {
-        JsonElement body = await RequestAsync("history", new { conversationId, afterSeq });
-        return body.GetProperty("messages").Deserialize<List<MessageDto>>(Json)!
+        JsonElement body = await RequestAsync(
+            "history",
+            new
+            {
+                conversationId,
+                afterSequence = afterSeq
+            });
+
+        return body.GetProperty("changes")
+            .Deserialize<List<ChangeDto>>(Json)!
             .Select(dto => dto.ToModel())
             .ToList();
     }
 
-    private async Task<JsonElement> RequestAsync(string type, object? payload)
+    private async Task<JsonElement> RequestAsync(
+        string type,
+        object? payload)
     {
         Envelope response = await _connection.SendRequestAsync(type, payload);
+
         if (response.Type != "ok" || response.Payload is not { } body)
-            throw new InvalidOperationException($"{type} failed: {response.Payload}");
+        {
+            throw new InvalidOperationException(
+                $"{type} failed: {response.Payload}");
+        }
+
         return body;
     }
 
     private void OnPushReceived(object? sender, Envelope push)
     {
-        if (push.Type != "message_new" || push.Payload is not { } body)
+        if (push.Payload is not { } body)
             return;
 
         try
         {
-            MessageDto? dto = body.GetProperty("message").Deserialize<MessageDto>(Json);
-            if (dto is not null)
-                MessageReceived?.Invoke(this, dto.ToModel());
+            switch (push.Type)
+            {
+                case "new_message":
+                    {
+                        ChatMessage message =
+                            MessageDto.FromJson(body).ToModel();
+
+                        MessageReceived?.Invoke(this, message);
+                        break;
+                    }
+
+                case "message_changed":
+                    {
+                        ChatChange change =
+                            body.Deserialize<ChangeDto>(Json)!.ToModel();
+
+                        MessageChanged?.Invoke(this, change);
+                        break;
+                    }
+            }
         }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        catch (Exception ex) when (
+            ex is JsonException or
+            KeyNotFoundException or
+            InvalidOperationException)
         {
             System.Diagnostics.Debug.WriteLine(ex);
         }
@@ -78,14 +137,48 @@ public sealed class TcpChatService : IChatService, IDisposable
     {
         _connection.PushReceived -= OnPushReceived;
         MessageReceived = null;
+        MessageChanged = null;
     }
 
     private sealed record MessageDto(
-        long Seq, long MessageId, long ConversationId, long SenderId,
-        string SenderName, string Text, long CreatedAt)
+        long Id,
+        long Sequence,
+        long ConversationId,
+        long SenderId,
+        string Text,
+        long CreatedAt)
     {
+        public static MessageDto FromJson(JsonElement element) =>
+            element.Deserialize<MessageDto>(Json)!;
+
         public ChatMessage ToModel() => new(
-            Seq, MessageId, ConversationId, SenderId, SenderName, Text,
+            Sequence,
+            Id,
+            ConversationId,
+            SenderId,
+            string.Empty,
+            Text,
+            DateTimeOffset.FromUnixTimeSeconds(CreatedAt));
+    }
+
+    private sealed record ChangeDto(
+        long Id,
+        long Sequence,
+        long ConversationId,
+        long MessageId,
+        string ChangeType,
+        long ActorId,
+        string? Text,
+        long CreatedAt)
+    {
+        public ChatChange ToModel() => new(
+            Id,
+            Sequence,
+            ConversationId,
+            MessageId,
+            ChangeType,
+            ActorId,
+            Text,
             DateTimeOffset.FromUnixTimeSeconds(CreatedAt));
     }
 }

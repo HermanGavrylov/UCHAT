@@ -1,3 +1,4 @@
+
 using System.Net.Security;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
@@ -23,6 +24,7 @@ public static class DaemonLauncher
     public static int StartDetached(int port)
     {
         var info = new ProcessStartInfo(Environment.ProcessPath!);
+
         info.ArgumentList.Add(port.ToString());
         info.UseShellExecute = false;
         info.RedirectStandardInput = true;
@@ -31,6 +33,7 @@ public static class DaemonLauncher
         info.Environment[DaemonEnvVar] = "1";
 
         using var child = Process.Start(info)!;
+
         return child.Id;
     }
 
@@ -61,7 +64,9 @@ public static class DaemonLauncher
             connections.TryRemove(conn, out _);
 
             if (connections.IsEmpty)
-                _onlineUsers.TryRemove(userId, out _);
+                _onlineUsers.TryRemove(
+                    new KeyValuePair<long, ConcurrentDictionary<ClientConnection, byte>>(
+                        userId, connections));
         }
     }
 
@@ -100,15 +105,14 @@ public static class DaemonLauncher
         try
         {
             AcceptLoopAsync(listener, certificate, cts.Token)
-                             .GetAwaiter()
-                             .GetResult();
+                .GetAwaiter()
+                .GetResult();
         }
         finally
         {
             listener.Stop();
         }
     }
-
 
     private static async Task AcceptLoopAsync(
         TcpListener listener,
@@ -170,6 +174,7 @@ public static class DaemonLauncher
             OperationCanceledException or
             ObjectDisposedException)
         {
+            Debug.WriteLine(ex);
         }
         finally
         {
@@ -190,6 +195,8 @@ public static class DaemonLauncher
     private static MessageRepository _messages = null!;
 
     private record AuthPayload(string Username, string Password);
+    private record SearchUsersPayload(string Query);
+    private record UserIdPayload(long UserId);
     private record CreateConversationPayload(long UserId);
     private record SendMessagePayload(long ConversationId, string Text);
     private record HistoryPayload(long ConversationId, long AfterSequence);
@@ -209,9 +216,7 @@ public static class DaemonLauncher
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    private static Task HandleAsync(
-        ClientConnection conn,
-        Envelope env)
+    private static Task HandleAsync(ClientConnection conn, Envelope env)
     {
         switch (env.Type)
         {
@@ -250,12 +255,41 @@ public static class DaemonLauncher
                         new { userId = id.Value });
                 }
 
+            case "search_users":
+                {
+                    if (conn.AuthenticatedUserId is not long currentUserId)
+                        return Unauthorized(conn, env);
+
+                    var p = env.Payload?.Deserialize<SearchUsersPayload>(Json);
+
+                    if (p is null || string.IsNullOrWhiteSpace(p.Query))
+                        return BadRequest(conn, env);
+
+                    var users = _users.SearchUsers(
+                        p.Query.Trim(),
+                        currentUserId);
+
+                    return Reply(conn, env, "ok", new { users });
+                }
+
+            case "list_conversations":
+                {
+                    if (conn.AuthenticatedUserId is not long currentUserId)
+                        return Unauthorized(conn, env);
+
+                    var conversations =
+                        _conversations.ListConversations(currentUserId);
+
+                    return Reply(conn, env, "ok", new { conversations });
+                }
+
+            case "open_conversation":
             case "create_conversation":
                 {
                     if (conn.AuthenticatedUserId is not long currentUserId)
                         return Unauthorized(conn, env);
 
-                    var p = env.Payload?.Deserialize<CreateConversationPayload>(Json);
+                    var p = env.Payload?.Deserialize<UserIdPayload>(Json);
 
                     if (p is null ||
                         p.UserId <= 0 ||
@@ -269,8 +303,17 @@ public static class DaemonLauncher
                                 currentUserId,
                                 p.UserId);
 
-                        return Reply(conn, env, "ok",
-                            new { conversationId });
+                        if (env.Type == "create_conversation")
+                        {
+                            return Reply(conn, env, "ok",
+                                new { conversationId });
+                        }
+
+                        var conversation = _conversations
+                            .ListConversations(currentUserId)
+                            .First(c => c.ConversationId == conversationId);
+
+                        return Reply(conn, env, "ok", conversation);
                     }
                     catch (Microsoft.Data.Sqlite.SqliteException)
                     {
@@ -288,6 +331,7 @@ public static class DaemonLauncher
                 return HandleDeleteMessageAsync(conn, env);
 
             case "get_history":
+            case "history":
                 {
                     if (conn.AuthenticatedUserId is not long currentUserId)
                         return Unauthorized(conn, env);
@@ -410,9 +454,7 @@ public static class DaemonLauncher
                 "",
                 JsonSerializer.SerializeToElement(change, Json));
 
-            await BroadcastToMembersAsync(
-                members,
-                notification);
+            await BroadcastToMembersAsync(members, notification);
 
             await Reply(conn, env, "ok", change);
         }
@@ -471,9 +513,7 @@ public static class DaemonLauncher
                 "",
                 JsonSerializer.SerializeToElement(change, Json));
 
-            await BroadcastToMembersAsync(
-                members,
-                notification);
+            await BroadcastToMembersAsync(members, notification);
 
             await Reply(conn, env, "ok", change);
         }
@@ -520,6 +560,7 @@ public static class DaemonLauncher
                     ObjectDisposedException or
                     OperationCanceledException)
                 {
+                    Debug.WriteLine(ex);
                 }
             }
         }

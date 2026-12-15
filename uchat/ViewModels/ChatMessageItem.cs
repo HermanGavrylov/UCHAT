@@ -1,21 +1,106 @@
+
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using uchat.Models;
 
 namespace uchat.ViewModels;
 
-public sealed class ChatMessageItem
+public sealed class ChatMessageItem : INotifyPropertyChanged
 {
-    public ChatMessageItem(ChatMessage message, long myUserId)
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public long Seq { get; private set; }
+    public long MessageId { get; }
+    public long ConversationId { get; }
+    public long SenderId { get; }
+    public bool IsMine { get; }
+
+    public string Time { get; }
+
+    private string _senderName;
+    public string SenderName
     {
-        Seq = message.Seq;
-        SenderName = message.SenderName;
-        Text = message.Text;
-        Time = message.CreatedAt.ToLocalTime().ToString("HH:mm");
-        IsMine = message.SenderId == myUserId;
+        get => _senderName;
+        private set => SetProperty(ref _senderName, value);
     }
 
-    public long Seq { get; }
-    public string SenderName { get; }
-    public string Text { get; }
-    public string Time { get; }
-    public bool IsMine { get; }
+    private string _text;
+    public string Text
+    {
+        get => _text;
+        private set => SetProperty(ref _text, value);
+    }
+
+    private bool _isEdited;
+    public bool IsEdited
+    {
+        get => _isEdited;
+        private set => SetProperty(ref _isEdited, value);
+    }
+
+    private bool _isDeleted;
+    public bool IsDeleted
+    {
+        get => _isDeleted;
+        private set => SetProperty(ref _isDeleted, value);
+    }
+
+    public ChatMessageItem(ChatMessage message, long currentUserId)
+    {
+        Seq = message.Seq;
+        MessageId = message.MessageId;
+        ConversationId = message.ConversationId;
+        SenderId = message.SenderId;
+
+        IsMine = message.SenderId == currentUserId;
+
+        _senderName = message.SenderName;
+        _text = message.Text;
+
+        Time = message.CreatedAt.ToLocalTime().ToString("HH:mm");
+    }
+
+    public void ApplyEdit(long sequence, string newText)
+    {
+        if (sequence <= Seq || IsDeleted)
+            return;
+
+        Seq = sequence;
+        Text = newText;
+        IsEdited = true;
+
+        OnPropertyChanged(nameof(Seq));
+    }
+
+    public void ApplyDelete(long sequence)
+    {
+        if (sequence <= Seq || IsDeleted)
+            return;
+
+        Seq = sequence;
+        Text = "This message was deleted";
+        IsDeleted = true;
+
+        OnPropertyChanged(nameof(Seq));
+    }
+
+    private void SetProperty<T>(
+        ref T field,
+        T value,
+        [CallerMemberName] string? propertyName = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return;
+
+        field = value;
+        OnPropertyChanged(propertyName);
+    }
+
+    private void OnPropertyChanged(
+        [CallerMemberName] string? propertyName = null)
+    {
+        PropertyChanged?.Invoke(
+            this,
+            new PropertyChangedEventArgs(propertyName));
+    }
 }

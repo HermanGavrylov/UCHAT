@@ -44,8 +44,6 @@ public sealed class ClientConnectionService : IClientConnectionService
 
     public event EventHandler<ConnectionState>? StateChanged;
 
-    // Both names are supported to preserve compatibility
-    // with the two versions of the client.
     public event EventHandler<Envelope>? PushReceived;
     public event EventHandler<Envelope>? NotificationReceived;
 

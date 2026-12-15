@@ -5,17 +5,16 @@ namespace Uchat.Server.Data;
 
 public sealed class ConversationRepository(Database db)
 {
-
     public List<long> GetMemberIds(long conversationId)
     {
         using var conn = db.Open();
         using var cmd = conn.CreateCommand();
 
         cmd.CommandText = """
-        SELECT user_id
-        FROM conversation_members
-        WHERE conversation_id = $conversationId;
-        """;
+            SELECT user_id
+            FROM conversation_members
+            WHERE conversation_id = $conversationId;
+            """;
 
         cmd.Parameters.AddWithValue("$conversationId", conversationId);
 
@@ -32,32 +31,31 @@ public sealed class ConversationRepository(Database db)
     public long GetOrCreateDirect(long firstUserId, long secondUserId)
     {
         if (firstUserId == secondUserId)
-            throw new ArgumentException("A conversation requires two different users.");
+            throw new ArgumentException(
+                "A conversation requires two different users.");
 
         using var conn = db.Open();
         using var transaction = conn.BeginTransaction();
 
-
-
         using (var find = conn.CreateCommand())
         {
             find.Transaction = transaction;
+
             find.CommandText = """
                 SELECT c.id
                 FROM conversations c
-                WHERE
-                    EXISTS (
-                        SELECT 1 FROM conversation_members
-                        WHERE conversation_id = c.id AND user_id = $first
-                    )
-                    AND EXISTS (
-                        SELECT 1 FROM conversation_members
-                        WHERE conversation_id = c.id AND user_id = $second
-                    )
-                    AND (
-                        SELECT COUNT(*) FROM conversation_members
-                        WHERE conversation_id = c.id
-                    ) = 2
+                WHERE EXISTS (
+                    SELECT 1 FROM conversation_members
+                    WHERE conversation_id = c.id AND user_id = $first
+                )
+                AND EXISTS (
+                    SELECT 1 FROM conversation_members
+                    WHERE conversation_id = c.id AND user_id = $second
+                )
+                AND (
+                    SELECT COUNT(*) FROM conversation_members
+                    WHERE conversation_id = c.id
+                ) = 2
                 LIMIT 1;
                 """;
 
@@ -73,13 +71,12 @@ public sealed class ConversationRepository(Database db)
             }
         }
 
-
-
         long conversationId;
 
         using (var create = conn.CreateCommand())
         {
             create.Transaction = transaction;
+
             create.CommandText = """
                 INSERT INTO conversations (created_at)
                 VALUES ($createdAt)
@@ -96,9 +93,11 @@ public sealed class ConversationRepository(Database db)
         using (var addMembers = conn.CreateCommand())
         {
             addMembers.Transaction = transaction;
+
             addMembers.CommandText = """
                 INSERT INTO conversation_members (conversation_id, user_id)
-                VALUES ($conversationId, $first), ($conversationId, $second);
+                VALUES ($conversationId, $first),
+                       ($conversationId, $second);
                 """;
 
             addMembers.Parameters.AddWithValue("$conversationId", conversationId);
@@ -109,6 +108,53 @@ public sealed class ConversationRepository(Database db)
         }
 
         transaction.Commit();
+
         return conversationId;
     }
+
+    public List<ConversationSummaryDto> ListConversations(long userId)
+    {
+        using var conn = db.Open();
+        using var cmd = conn.CreateCommand();
+
+        cmd.CommandText = """
+            SELECT
+                c.id,
+                other.username
+            FROM conversations c
+            INNER JOIN conversation_members mine
+                ON mine.conversation_id = c.id
+                AND mine.user_id = $userId
+            INNER JOIN conversation_members other_member
+                ON other_member.conversation_id = c.id
+                AND other_member.user_id != $userId
+            INNER JOIN users other
+                ON other.id = other_member.user_id
+            WHERE (
+                SELECT COUNT(*)
+                FROM conversation_members cm
+                WHERE cm.conversation_id = c.id
+            ) = 2
+            ORDER BY c.id DESC;
+            """;
+
+        cmd.Parameters.AddWithValue("$userId", userId);
+
+        using var reader = cmd.ExecuteReader();
+
+        var conversations = new List<ConversationSummaryDto>();
+
+        while (reader.Read())
+        {
+            conversations.Add(new ConversationSummaryDto(
+                reader.GetInt64(0),
+                reader.GetString(1)));
+        }
+
+        return conversations;
+    }
 }
+
+public sealed record ConversationSummaryDto(
+    long ConversationId,
+    string Title);

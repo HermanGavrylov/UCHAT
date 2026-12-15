@@ -1,3 +1,4 @@
+
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -20,11 +21,17 @@ public partial class App : Application
             ServerEndpoint.TryParse(desktop.Args, out ServerEndpoint? endpoint))
         {
             var connection = new ClientConnectionService(endpoint);
-            var main = new MainViewModel(
-        new TcpAuthenticationService(connection),
-        user => new FakeChatService(user));
 
-            desktop.MainWindow = new MainWindow { DataContext = main };
+            var main = new MainViewModel(
+                new TcpAuthenticationService(connection),
+                user => new TcpChatService(connection)
+            );
+
+            desktop.MainWindow = new MainWindow
+            {
+                DataContext = main
+            };
+
             desktop.Exit += (_, _) =>
             {
                 main.Dispose();
