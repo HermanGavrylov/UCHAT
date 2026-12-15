@@ -7,6 +7,8 @@ public class MainViewModel : ViewModelBase
 {
     private readonly IAuthenticationService _authService;
 
+    private readonly Func<AuthenticatedUser, IChatService> _chatServiceFactory;
+
     private ViewModelBase? _currentViewModel;
 
     private AuthenticatedUser? _currentUser;
@@ -19,9 +21,10 @@ public class MainViewModel : ViewModelBase
         private set => SetProperty(ref _currentViewModel, value);
     }
 
-    public MainViewModel(IAuthenticationService authService)
+    public MainViewModel(IAuthenticationService authService, Func<AuthenticatedUser, IChatService> chatServiceFactory)
     {
         _authService = authService;
+        _chatServiceFactory = chatServiceFactory;
 
         ShowLogin();
     }
@@ -53,7 +56,7 @@ public class MainViewModel : ViewModelBase
     private void ShowChatList(AuthenticatedUser user)
     {
         _currentUser = user;
-        _chatService ??= new FakeChatService(user);
+        _chatService ??= _chatServiceFactory(user);
         NavigateTo(new ChatListViewModel(_chatService, ShowChatWindow));
     }
 
@@ -72,6 +75,7 @@ public class MainViewModel : ViewModelBase
         {
             CurrentViewModel?.Dispose();
             CurrentViewModel = null;
+            (_chatService as IDisposable)?.Dispose();
         }
 
         base.Dispose(disposing);
