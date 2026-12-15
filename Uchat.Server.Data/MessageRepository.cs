@@ -1,6 +1,4 @@
 
-using Microsoft.Data.Sqlite;
-
 namespace Uchat.Server.Data;
 
 public sealed record MessageRecord(
@@ -9,6 +7,17 @@ public sealed record MessageRecord(
     long ConversationId,
     long SenderId,
     string Text,
+    long CreatedAt
+);
+
+public sealed record MessageChangeRecord(
+    long Id,
+    long Sequence,
+    long ConversationId,
+    long MessageId,
+    string ChangeType,
+    long ActorId,
+    string? Text,
     long CreatedAt
 );
 
@@ -22,49 +31,22 @@ public sealed class MessageRepository(Database db)
         if (string.IsNullOrWhiteSpace(text))
             throw new ArgumentException("Message cannot be empty.");
 
+        text = text.Trim();
+
         using var conn = db.Open();
         using var transaction = conn.BeginTransaction();
 
-        using (var check = conn.CreateCommand())
-        {
-            check.Transaction = transaction;
-            check.CommandText = """
-                SELECT COUNT(*)
-                FROM conversation_members
-                WHERE conversation_id = $conversationId
-                  AND user_id = $senderId;
-                """;
+        EnsureMember(conn, transaction, conversationId, senderId);
 
-            check.Parameters.AddWithValue("$conversationId", conversationId);
-            check.Parameters.AddWithValue("$senderId", senderId);
-
-            if (Convert.ToInt64(check.ExecuteScalar()) == 0)
-                throw new UnauthorizedAccessException(
-                    "User is not a member of this conversation.");
-        }
-
-        long sequence;
-
-        using (var getSequence = conn.CreateCommand())
-        {
-            getSequence.Transaction = transaction;
-            getSequence.CommandText = """
-                SELECT COALESCE(MAX(seq), 0) + 1
-                FROM messages
-                WHERE conversation_id = $conversationId;
-                """;
-
-            getSequence.Parameters.AddWithValue("$conversationId", conversationId);
-            sequence = Convert.ToInt64(getSequence.ExecuteScalar());
-        }
-
+        long sequence = GetNextSequence(conn, transaction, conversationId);
         long createdAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
         long messageId;
 
-        using (var insert = conn.CreateCommand())
+        using (var cmd = conn.CreateCommand())
         {
-            insert.Transaction = transaction;
-            insert.CommandText = """
+            cmd.Transaction = transaction;
+            cmd.CommandText = """
                 INSERT INTO messages
                     (seq, conversation_id, sender_id, text, created_at)
                 VALUES
@@ -72,14 +54,25 @@ public sealed class MessageRepository(Database db)
                 RETURNING id;
                 """;
 
-            insert.Parameters.AddWithValue("$seq", sequence);
-            insert.Parameters.AddWithValue("$conversationId", conversationId);
-            insert.Parameters.AddWithValue("$senderId", senderId);
-            insert.Parameters.AddWithValue("$text", text.Trim());
-            insert.Parameters.AddWithValue("$createdAt", createdAt);
+            cmd.Parameters.AddWithValue("$seq", sequence);
+            cmd.Parameters.AddWithValue("$conversationId", conversationId);
+            cmd.Parameters.AddWithValue("$senderId", senderId);
+            cmd.Parameters.AddWithValue("$text", text);
+            cmd.Parameters.AddWithValue("$createdAt", createdAt);
 
-            messageId = Convert.ToInt64(insert.ExecuteScalar());
+            messageId = Convert.ToInt64(cmd.ExecuteScalar());
         }
+
+        InsertChange(
+            conn,
+            transaction,
+            sequence,
+            conversationId,
+            messageId,
+            "create",
+            senderId,
+            text,
+            createdAt);
 
         transaction.Commit();
 
@@ -88,15 +81,131 @@ public sealed class MessageRepository(Database db)
             sequence,
             conversationId,
             senderId,
-            text.Trim(),
+            text,
             createdAt);
     }
 
-    public List<MessageRecord> GetHistory(
+    public MessageChangeRecord EditMessage(
+        long conversationId,
+        long messageId,
+        long userId,
+        string newText)
+    {
+        if (string.IsNullOrWhiteSpace(newText))
+            throw new ArgumentException("Message cannot be empty.");
+
+        newText = newText.Trim();
+
+        using var conn = db.Open();
+        using var transaction = conn.BeginTransaction();
+
+        EnsureMember(conn, transaction, conversationId, userId);
+
+        EnsureAuthor(
+            conn,
+            transaction,
+            conversationId,
+            messageId,
+            userId);
+
+        long sequence = GetNextSequence(conn, transaction, conversationId);
+        long createdAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = transaction;
+            cmd.CommandText = """
+                UPDATE messages
+                SET text = $text,
+                    edited_at = $editedAt
+                WHERE id = $messageId
+                  AND conversation_id = $conversationId;
+                """;
+
+            cmd.Parameters.AddWithValue("$text", newText);
+            cmd.Parameters.AddWithValue("$editedAt", createdAt);
+            cmd.Parameters.AddWithValue("$messageId", messageId);
+            cmd.Parameters.AddWithValue("$conversationId", conversationId);
+
+            cmd.ExecuteNonQuery();
+        }
+
+        var change = InsertChange(
+            conn,
+            transaction,
+            sequence,
+            conversationId,
+            messageId,
+            "edit",
+            userId,
+            newText,
+            createdAt);
+
+        transaction.Commit();
+
+        return change;
+    }
+
+    public MessageChangeRecord DeleteMessage(
+        long conversationId,
+        long messageId,
+        long userId)
+    {
+        using var conn = db.Open();
+        using var transaction = conn.BeginTransaction();
+
+        EnsureMember(conn, transaction, conversationId, userId);
+
+        EnsureAuthor(
+            conn,
+            transaction,
+            conversationId,
+            messageId,
+            userId);
+
+        long sequence = GetNextSequence(conn, transaction, conversationId);
+        long createdAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = transaction;
+            cmd.CommandText = """
+                UPDATE messages
+                SET deleted = 1
+                WHERE id = $messageId
+                  AND conversation_id = $conversationId;
+                """;
+
+            cmd.Parameters.AddWithValue("$messageId", messageId);
+            cmd.Parameters.AddWithValue("$conversationId", conversationId);
+
+            cmd.ExecuteNonQuery();
+        }
+
+        var change = InsertChange(
+            conn,
+            transaction,
+            sequence,
+            conversationId,
+            messageId,
+            "delete",
+            userId,
+            null,
+            createdAt);
+
+        transaction.Commit();
+
+        return change;
+    }
+
+    public List<MessageChangeRecord> GetHistory(
         long conversationId,
         long userId,
         long afterSequence)
     {
+        if (afterSequence < 0)
+            throw new ArgumentException("Sequence cannot be negative.");
+
         using var conn = db.Open();
 
         using (var check = conn.CreateCommand())
@@ -119,8 +228,16 @@ public sealed class MessageRepository(Database db)
         using var cmd = conn.CreateCommand();
 
         cmd.CommandText = """
-            SELECT id, seq, conversation_id, sender_id, text, created_at
-            FROM messages
+            SELECT
+                id,
+                seq,
+                conversation_id,
+                message_id,
+                change_type,
+                actor_id,
+                text,
+                created_at
+            FROM message_changes
             WHERE conversation_id = $conversationId
               AND seq > $afterSequence
             ORDER BY seq ASC;
@@ -131,19 +248,146 @@ public sealed class MessageRepository(Database db)
 
         using var reader = cmd.ExecuteReader();
 
-        var messages = new List<MessageRecord>();
+        var changes = new List<MessageChangeRecord>();
 
         while (reader.Read())
         {
-            messages.Add(new MessageRecord(
+            changes.Add(new MessageChangeRecord(
                 reader.GetInt64(0),
                 reader.GetInt64(1),
                 reader.GetInt64(2),
                 reader.GetInt64(3),
                 reader.GetString(4),
-                reader.GetInt64(5)));
+                reader.GetInt64(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6),
+                reader.GetInt64(7)));
         }
 
-        return messages;
+        return changes;
+    }
+
+    private static void EnsureMember(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction,
+        long conversationId,
+        long userId)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
+
+        cmd.CommandText = """
+            SELECT COUNT(*)
+            FROM conversation_members
+            WHERE conversation_id = $conversationId
+              AND user_id = $userId;
+            """;
+
+        cmd.Parameters.AddWithValue("$conversationId", conversationId);
+        cmd.Parameters.AddWithValue("$userId", userId);
+
+        if (Convert.ToInt64(cmd.ExecuteScalar()) == 0)
+            throw new UnauthorizedAccessException(
+                "User is not a member of this conversation.");
+    }
+
+    private static void EnsureAuthor(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction,
+        long conversationId,
+        long messageId,
+        long userId)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
+
+        cmd.CommandText = """
+            SELECT sender_id, deleted
+            FROM messages
+            WHERE id = $messageId
+              AND conversation_id = $conversationId;
+            """;
+
+        cmd.Parameters.AddWithValue("$messageId", messageId);
+        cmd.Parameters.AddWithValue("$conversationId", conversationId);
+
+        using var reader = cmd.ExecuteReader();
+
+        if (!reader.Read())
+            throw new KeyNotFoundException("Message not found.");
+
+        long senderId = reader.GetInt64(0);
+        bool deleted = reader.GetInt64(1) != 0;
+
+        if (senderId != userId)
+            throw new UnauthorizedAccessException(
+                "Only the message author can modify this message.");
+
+        if (deleted)
+            throw new InvalidOperationException(
+                "Message has already been deleted.");
+    }
+
+    private static long GetNextSequence(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction,
+        long conversationId)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
+
+        cmd.CommandText = """
+            SELECT COALESCE(MAX(seq), 0) + 1
+            FROM message_changes
+            WHERE conversation_id = $conversationId;
+            """;
+
+        cmd.Parameters.AddWithValue("$conversationId", conversationId);
+
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    private static MessageChangeRecord InsertChange(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction,
+        long sequence,
+        long conversationId,
+        long messageId,
+        string changeType,
+        long actorId,
+        string? text,
+        long createdAt)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
+
+        cmd.CommandText = """
+            INSERT INTO message_changes
+                (seq, conversation_id, message_id, change_type,
+                 actor_id, text, created_at)
+            VALUES
+                ($seq, $conversationId, $messageId, $changeType,
+                 $actorId, $text, $createdAt)
+            RETURNING id;
+            """;
+
+        cmd.Parameters.AddWithValue("$seq", sequence);
+        cmd.Parameters.AddWithValue("$conversationId", conversationId);
+        cmd.Parameters.AddWithValue("$messageId", messageId);
+        cmd.Parameters.AddWithValue("$changeType", changeType);
+        cmd.Parameters.AddWithValue("$actorId", actorId);
+        cmd.Parameters.AddWithValue("$text", (object?)text ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$createdAt", createdAt);
+
+        long id = Convert.ToInt64(cmd.ExecuteScalar());
+
+        return new MessageChangeRecord(
+            id,
+            sequence,
+            conversationId,
+            messageId,
+            changeType,
+            actorId,
+            text,
+            createdAt);
     }
 }
