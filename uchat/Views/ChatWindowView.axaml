@@ -1,55 +1,61 @@
-
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:uchat.ViewModels"
              x:Class="uchat.Views.ChatWindowView"
              x:DataType="vm:ChatWindowViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto"
-          Margin="25">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="25">
 
-        <Grid ColumnDefinitions="Auto,*"
-              Margin="0,0,0,20">
-
-            <Button Content="← Back"
-                    Command="{Binding BackCommand}"
-                    VerticalAlignment="Center"/>
-
-            <TextBlock Grid.Column="1"
-                       Text="Chat with User"
-                       FontSize="22"
-                       FontWeight="Bold"
-                       VerticalAlignment="Center"
-                       Margin="20,0,0,0"/>
-
+        <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,20">
+            <Button Content="← Back" Command="{Binding BackCommand}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="22" FontWeight="Bold"
+                       VerticalAlignment="Center" Margin="20,0,0,0"/>
         </Grid>
 
-        <Border Grid.Row="1"
-                Background="#F3F4F6"
-                CornerRadius="12"
-                Padding="20">
-
-            <TextBlock Text="No messages yet"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="#777777"
-                       FontSize="16"/>
-
+        <Border Grid.Row="1" Background="#F3F4F6" CornerRadius="12" Padding="10">
+            <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding Messages}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ChatMessageItem">
+                            <Panel>
+                                <Border IsVisible="{Binding IsMine}" Background="#DCF8C6"
+                                        HorizontalAlignment="Right"
+                                        CornerRadius="10" Padding="10,6" Margin="0,4" MaxWidth="400">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding SenderName}" FontWeight="SemiBold" FontSize="12"/>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#777777"
+                                                   HorizontalAlignment="Right"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border IsVisible="{Binding !IsMine}" Background="White"
+                                        HorizontalAlignment="Left"
+                                        CornerRadius="10" Padding="10,6" Margin="0,4" MaxWidth="400">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding SenderName}" FontWeight="SemiBold" FontSize="12"/>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Time}" FontSize="11" Foreground="#777777"
+                                                   HorizontalAlignment="Right"/>
+                                    </StackPanel>
+                                </Border>
+                            </Panel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </Border>
 
-        <Grid Grid.Row="2"
-              ColumnDefinitions="*,Auto"
-              Margin="0,15,0,0">
+        <TextBlock Grid.Row="2" Text="{Binding StatusMessage}" Foreground="#C0392B" Margin="0,8,0,0"/>
 
-            <TextBox Watermark="Write a message..."
-                     VerticalAlignment="Center"
-                     MinHeight="40"/>
-
-            <Button Grid.Column="1"
-                    Content="Send"
-                    Margin="10,0,0,0"
-                    VerticalAlignment="Center"/>
-
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+            <TextBox Text="{Binding Draft}" Watermark="Write a message..." MinHeight="40"
+                     VerticalAlignment="Center">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding SendCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Content="Send" Margin="10,0,0,0" VerticalAlignment="Center"
+                    Command="{Binding SendCommand}"/>
         </Grid>
 
     </Grid>

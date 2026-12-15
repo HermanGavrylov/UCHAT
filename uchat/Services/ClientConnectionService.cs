@@ -44,6 +44,9 @@ public sealed class ClientConnectionService : IClientConnectionService
 
     public event EventHandler<ConnectionState>? StateChanged;
 
+    // Both names are supported to preserve compatibility
+    // with the two versions of the client.
+    public event EventHandler<Envelope>? PushReceived;
     public event EventHandler<Envelope>? NotificationReceived;
 
     public async Task ConnectAsync(CancellationToken ct = default)
@@ -65,92 +68,79 @@ public sealed class ClientConnectionService : IClientConnectionService
                 AppContext.BaseDirectory,
                 "uchat-server.cer");
 
-            X509Certificate2 pinnedCertificate;
-
-            try
-            {
-                if (!File.Exists(certificatePath))
-                {
-                    throw new FileNotFoundException(
-                        "Server certificate was not found.",
-                        certificatePath);
-                }
-
-                pinnedCertificate = new X509Certificate2(certificatePath);
-            }
-            catch (Exception ex)
+            if (!File.Exists(certificatePath))
             {
                 tcp.Dispose();
                 SetState(ConnectionState.Disconnected);
 
                 throw new ConnectionException(
-                    "Cannot load uchat-server.cer. Copy the server certificate next to the client application.",
-                    ex);
+                    $"Server certificate not found: {certificatePath}. " +
+                    "Copy uchat-server.cer next to the client application.");
             }
 
-            using (pinnedCertificate)
+            try
             {
-                try
-                {
-                    using var cts =
-                        CancellationTokenSource.CreateLinkedTokenSource(
-                            ct,
-                            _lifetime.Token);
+                using var pinnedCertificate = new X509Certificate2(
+                    certificatePath);
 
-                    cts.CancelAfter(ConnectTimeout);
+                using var cts =
+                    CancellationTokenSource.CreateLinkedTokenSource(
+                        ct,
+                        _lifetime.Token);
 
-                    await tcp.ConnectAsync(
-                        _endpoint.Host,
-                        _endpoint.Port,
-                        cts.Token);
+                cts.CancelAfter(ConnectTimeout);
 
-                    var sslStream = new SslStream(
-                        tcp.GetStream(),
-                        leaveInnerStreamOpen: false,
-                        (_, certificate, _, _) =>
-                            ValidatePinnedCertificate(
-                                certificate,
-                                pinnedCertificate));
+                await tcp.ConnectAsync(
+                    _endpoint.Host,
+                    _endpoint.Port,
+                    cts.Token);
 
-                    await sslStream.AuthenticateAsClientAsync(
-                        new SslClientAuthenticationOptions
-                        {
-                            TargetHost = _endpoint.Host,
-                            EnabledSslProtocols =
-                                SslProtocols.Tls12 | SslProtocols.Tls13,
-                            CertificateRevocationCheckMode =
-                                X509RevocationMode.NoCheck
-                        },
-                        cts.Token);
+                var sslStream = new SslStream(
+                    tcp.GetStream(),
+                    leaveInnerStreamOpen: false,
+                    (_, certificate, _, _) =>
+                        ValidatePinnedCertificate(
+                            certificate,
+                            pinnedCertificate));
 
-                    _tcp = tcp;
-                    _stream = sslStream;
+                await sslStream.AuthenticateAsClientAsync(
+                    new SslClientAuthenticationOptions
+                    {
+                        TargetHost = _endpoint.Host,
+                        EnabledSslProtocols =
+                            SslProtocols.Tls12 | SslProtocols.Tls13,
+                        CertificateRevocationCheckMode =
+                            X509RevocationMode.NoCheck
+                    },
+                    cts.Token);
 
-                    SetState(ConnectionState.Connected);
+                _tcp = tcp;
+                _stream = sslStream;
 
-                    _ = ReadLoopAsync(sslStream, _lifetime.Token);
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    tcp.Dispose();
-                    SetState(ConnectionState.Disconnected);
-                    throw;
-                }
-                catch (Exception ex) when (
-                    ex is SocketException or
-                    OperationCanceledException or
-                    IOException or
-                    AuthenticationException or
-                    CryptographicException or
-                    ObjectDisposedException)
-                {
-                    tcp.Dispose();
-                    SetState(ConnectionState.Disconnected);
+                SetState(ConnectionState.Connected);
 
-                    throw new ConnectionException(
-                        "Cannot establish a secure connection to the server.",
-                        ex);
-                }
+                _ = ReadLoopAsync(sslStream, _lifetime.Token);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                tcp.Dispose();
+                SetState(ConnectionState.Disconnected);
+                throw;
+            }
+            catch (Exception ex) when (
+                ex is SocketException or
+                OperationCanceledException or
+                IOException or
+                AuthenticationException or
+                CryptographicException or
+                ObjectDisposedException)
+            {
+                tcp.Dispose();
+                SetState(ConnectionState.Disconnected);
+
+                throw new ConnectionException(
+                    "Cannot establish a secure connection to the server.",
+                    ex);
             }
         }
         finally
@@ -215,7 +205,10 @@ public sealed class ClientConnectionService : IClientConnectionService
 
             try
             {
-                await FrameIo.WriteAsync(stream, envelope, cts.Token);
+                await FrameIo.WriteAsync(
+                    stream,
+                    envelope,
+                    cts.Token);
             }
             finally
             {
@@ -253,7 +246,9 @@ public sealed class ClientConnectionService : IClientConnectionService
         {
             while (!ct.IsCancellationRequested)
             {
-                Envelope? envelope = await FrameIo.ReadAsync(stream, ct);
+                Envelope? envelope = await FrameIo.ReadAsync(
+                    stream,
+                    ct);
 
                 if (envelope is null)
                     break;
@@ -265,6 +260,7 @@ public sealed class ClientConnectionService : IClientConnectionService
                 }
                 else
                 {
+                    PushReceived?.Invoke(this, envelope);
                     NotificationReceived?.Invoke(this, envelope);
                 }
             }
@@ -325,6 +321,7 @@ public sealed class ClientConnectionService : IClientConnectionService
         Teardown(_stream);
 
         StateChanged = null;
+        PushReceived = null;
         NotificationReceived = null;
 
         _connectLock.Dispose();

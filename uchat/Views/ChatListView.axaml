@@ -1,31 +1,45 @@
-
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:uchat.ViewModels"
+             xmlns:m="using:uchat.Models"
              x:Class="uchat.Views.ChatListView"
              x:DataType="vm:ChatListViewModel">
 
-    <Grid RowDefinitions="Auto,*"
-          Margin="30">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="30">
 
-        <TextBlock Text="Your Chats"
-                   FontSize="28"
-                   FontWeight="Bold"
-                   Margin="0,0,0,20"/>
+        <TextBlock Text="Your Chats" FontSize="28" FontWeight="Bold" Margin="0,0,0,20"/>
 
-        <StackPanel Grid.Row="1"
-                    Spacing="15"
-                    VerticalAlignment="Center"
-                    HorizontalAlignment="Center">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+            <TextBox Text="{Binding SearchText}" Watermark="Search users...">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Content="Search" Margin="10,0,0,0"
+                    Command="{Binding SearchCommand}"/>
+        </Grid>
 
-            <TextBlock Text="No conversations yet"
-                       FontSize="20"
-                       HorizontalAlignment="Center"/>
+        <ListBox Grid.Row="2" Margin="0,10,0,0" MaxHeight="200"
+                 ItemsSource="{Binding SearchResults}"
+                 SelectedItem="{Binding SelectedUser}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:UserSummary">
+                    <TextBlock Text="{Binding Username}"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
 
-            <Button Content="Open Chat"
-                    Command="{Binding OpenChatCommand}"/>
+        <TextBlock Grid.Row="3" Text="{Binding StatusMessage}" Foreground="#777777" Margin="0,10"/>
 
-        </StackPanel>
+        <ListBox Grid.Row="4"
+                 ItemsSource="{Binding Conversations}"
+                 SelectedItem="{Binding SelectedConversation}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:ConversationSummary">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
 
     </Grid>
 
