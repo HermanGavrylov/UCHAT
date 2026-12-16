@@ -98,6 +98,22 @@ public sealed class Database
                 text,
                 created_at
             FROM messages;
+
+            CREATE TABLE IF NOT EXISTS files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL
+                    REFERENCES conversations(id),
+                sender_id INTEGER NOT NULL REFERENCES users(id),
+                file_name TEXT NOT NULL,
+                storage_name TEXT NOT NULL UNIQUE,
+                content_type TEXT NOT NULL,
+                size INTEGER NOT NULL CHECK(size >= 0),
+                sha256 TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_files_conversation
+            ON files(conversation_id, created_at);
             """;
 
         cmd.ExecuteNonQuery();

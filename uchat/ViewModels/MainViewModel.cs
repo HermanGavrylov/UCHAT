@@ -90,7 +90,6 @@ public class MainViewModel : ViewModelBase
     private void OnConnectionStatusChanged(object? sender, string status) =>
         Dispatcher.UIThread.Post(() => ConnectionStatus = status);
 
-    // Only the screen that is open reloads; the others load fresh when you navigate to them.
     private void OnReconnected(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() => (CurrentViewModel as IRefreshable)?.RefreshAsync());
 

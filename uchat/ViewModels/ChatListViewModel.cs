@@ -27,7 +27,6 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         _ = LoadConversationsAsync();
     }
 
-    // After a reconnect: reload the list.
     public Task RefreshAsync() => LoadConversationsAsync();
 
     private async Task LoadConversationsAsync()

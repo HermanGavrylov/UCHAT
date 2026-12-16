@@ -33,7 +33,6 @@ public sealed class ChatMessageItem : INotifyPropertyChanged
         private set { SetProperty(ref _isDeleted, value); OnPropertyChanged(nameof(CanChange)); }
     }
 
-    /// <summary>Only the author can edit or delete, and not after it is deleted.</summary>
     public bool CanChange => IsMine && !IsDeleted;
 
     public ICommand EditCommand { get; }

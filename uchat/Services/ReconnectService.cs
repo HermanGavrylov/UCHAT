@@ -1,9 +1,5 @@
 namespace uchat.Services;
 
-/// <summary>
-/// After login, watches the connection. When it drops, retries with back-off
-/// (1, 2, 4, 8, 16, then every 30 s), logs in again and raises <see cref="Reconnected"/>.
-/// </summary>
 public sealed class ReconnectService : IDisposable
 {
     private static readonly TimeSpan MaxDelay = TimeSpan.FromSeconds(30);
@@ -22,13 +18,10 @@ public sealed class ReconnectService : IDisposable
         _connection.StateChanged += OnStateChanged;
     }
 
-    /// <summary>Banner text while reconnecting; empty once connected again. Raised on a background thread.</summary>
     public event EventHandler<string>? StatusChanged;
 
-    /// <summary>Raised after the client is connected and logged in again. Raised on a background thread.</summary>
     public event EventHandler? Reconnected;
 
-    /// <summary>Call after a successful login. Before that a lost connection is not retried.</summary>
     public void Enable() => Interlocked.Exchange(ref _enabled, 1);
 
     private void OnStateChanged(object? sender, ConnectionState state)

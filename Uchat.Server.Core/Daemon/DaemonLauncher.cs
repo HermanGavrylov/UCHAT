@@ -5,6 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
 using System.Text.Json;
@@ -70,6 +71,79 @@ public static class DaemonLauncher
         }
     }
 
+    private static UserRepository _users = null!;
+    private static ConversationRepository _conversations = null!;
+    private static MessageRepository _messages = null!;
+    private static FileRepository _files = null!;
+    private static FileStorage _fileStorage = null!;
+
+    private const int ChunkSize = 32 * 1024;
+    private const long MaxFileSize = 25 * 1024 * 1024;
+
+    private static readonly ConcurrentDictionary<string, UploadSession>
+        _uploads = new();
+
+    private sealed class UploadSession(
+        long userId,
+        long conversationId,
+        string fileName,
+        string contentType,
+        string temporaryPath,
+        long expectedSize,
+        FileStream stream)
+    {
+        public long UserId { get; } = userId;
+        public long ConversationId { get; } = conversationId;
+        public string FileName { get; } = fileName;
+        public string ContentType { get; } = contentType;
+        public string TemporaryPath { get; } = temporaryPath;
+        public long ExpectedSize { get; } = expectedSize;
+        public FileStream Stream { get; } = stream;
+
+        public long ReceivedBytes { get; set; }
+
+        public SemaphoreSlim Lock { get; } = new(1, 1);
+    }
+
+    private record AuthPayload(string Username, string Password);
+    private record SearchUsersPayload(string Query);
+    private record UserIdPayload(long UserId);
+    private record CreateConversationPayload(long UserId);
+    private record SendMessagePayload(long ConversationId, string Text);
+    private record HistoryPayload(long ConversationId, long AfterSequence);
+
+    private record EditMessagePayload(
+        long ConversationId,
+        long MessageId,
+        string Text);
+
+    private record DeleteMessagePayload(
+        long ConversationId,
+        long MessageId);
+
+    private record BeginUploadPayload(
+        long ConversationId,
+        string FileName,
+        long Size,
+        string ContentType);
+
+    private record UploadChunkPayload(
+        string TransferId,
+        long Offset,
+        string Data);
+
+    private record CompleteUploadPayload(
+        string TransferId);
+
+    private record DownloadFilePayload(
+        long FileId);
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
     public static void RunDaemon(int port)
     {
         using var cts = new CancellationTokenSource();
@@ -99,6 +173,8 @@ public static class DaemonLauncher
         _users = new UserRepository(db);
         _conversations = new ConversationRepository(db);
         _messages = new MessageRepository(db);
+        _files = new FileRepository(db);
+        _fileStorage = new FileStorage("uploads");
 
         listener.Start();
 
@@ -189,32 +265,6 @@ public static class DaemonLauncher
             }
         }
     }
-
-    private static UserRepository _users = null!;
-    private static ConversationRepository _conversations = null!;
-    private static MessageRepository _messages = null!;
-
-    private record AuthPayload(string Username, string Password);
-    private record SearchUsersPayload(string Query);
-    private record UserIdPayload(long UserId);
-    private record CreateConversationPayload(long UserId);
-    private record SendMessagePayload(long ConversationId, string Text);
-    private record HistoryPayload(long ConversationId, long AfterSequence);
-
-    private record EditMessagePayload(
-        long ConversationId,
-        long MessageId,
-        string Text);
-
-    private record DeleteMessagePayload(
-        long ConversationId,
-        long MessageId);
-
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    };
 
     private static Task HandleAsync(ClientConnection conn, Envelope env)
     {
@@ -330,6 +380,18 @@ public static class DaemonLauncher
             case "delete_message":
                 return HandleDeleteMessageAsync(conn, env);
 
+            case "begin_upload":
+                return HandleBeginUploadAsync(conn, env);
+
+            case "upload_chunk":
+                return HandleUploadChunkAsync(conn, env);
+
+            case "complete_upload":
+                return HandleCompleteUploadAsync(conn, env);
+
+            case "download_file":
+                return HandleDownloadFileAsync(conn, env);
+
             case "get_history":
             case "history":
                 {
@@ -366,6 +428,419 @@ public static class DaemonLauncher
                         code = "unknown_type",
                         message = env.Type
                     });
+        }
+    }
+
+    private static async Task HandleBeginUploadAsync(
+        ClientConnection conn,
+        Envelope env)
+    {
+        if (conn.AuthenticatedUserId is not long userId)
+        {
+            await Unauthorized(conn, env);
+            return;
+        }
+
+        var p = env.Payload?.Deserialize<BeginUploadPayload>(Json);
+
+        if (p is null ||
+            p.ConversationId <= 0 ||
+            p.Size < 0 ||
+            p.Size > MaxFileSize ||
+            string.IsNullOrWhiteSpace(p.FileName) ||
+            string.IsNullOrWhiteSpace(p.ContentType) ||
+            p.FileName.Length > 255 ||
+            p.ContentType.Length > 128 ||
+            Path.GetFileName(p.FileName) != p.FileName ||
+            p.FileName.Contains('\\') ||
+            p.FileName.Contains('/'))
+        {
+            await BadRequest(conn, env);
+            return;
+        }
+
+        try
+        {
+            if (!_conversations.GetMemberIds(p.ConversationId)
+                .Contains(userId))
+            {
+                await Unauthorized(conn, env);
+                return;
+            }
+
+            string transferId = Guid.NewGuid().ToString("N");
+            string temporaryPath = _fileStorage.CreateTemporaryPath();
+
+            var stream = new FileStream(
+                temporaryPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                ChunkSize,
+                FileOptions.Asynchronous);
+
+            var session = new UploadSession(
+                userId,
+                p.ConversationId,
+                p.FileName,
+                p.ContentType,
+                temporaryPath,
+                p.Size,
+                stream);
+
+            if (!_uploads.TryAdd(transferId, session))
+            {
+                await stream.DisposeAsync();
+                File.Delete(temporaryPath);
+
+                await Reply(conn, env, "error",
+                    new { code = "upload_initialization_failed" });
+
+                return;
+            }
+
+            await Reply(conn, env, "ok", new
+            {
+                transferId,
+                chunkSize = ChunkSize
+            });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            await Unauthorized(conn, env);
+        }
+        catch (IOException ex)
+        {
+            Debug.WriteLine(ex);
+
+            await Reply(conn, env, "error",
+                new { code = "upload_initialization_failed" });
+        }
+    }
+
+    private static async Task HandleUploadChunkAsync(
+        ClientConnection conn,
+        Envelope env)
+    {
+        if (conn.AuthenticatedUserId is not long userId)
+        {
+            await Unauthorized(conn, env);
+            return;
+        }
+
+        var p = env.Payload?.Deserialize<UploadChunkPayload>(Json);
+
+        if (p is null ||
+            string.IsNullOrWhiteSpace(p.TransferId) ||
+            p.Offset < 0 ||
+            string.IsNullOrEmpty(p.Data))
+        {
+            await BadRequest(conn, env);
+            return;
+        }
+
+        if (!_uploads.TryGetValue(p.TransferId, out var session) ||
+            session.UserId != userId)
+        {
+            await Reply(conn, env, "error",
+                new { code = "upload_not_found" });
+            return;
+        }
+
+        await session.Lock.WaitAsync();
+
+        try
+        {
+            byte[] data;
+
+            try
+            {
+                data = Convert.FromBase64String(p.Data);
+            }
+            catch (FormatException)
+            {
+                await BadRequest(conn, env);
+                return;
+            }
+
+            if (data.Length == 0 ||
+                data.Length > ChunkSize ||
+                p.Offset != session.ReceivedBytes ||
+                session.ReceivedBytes + data.Length > session.ExpectedSize)
+            {
+                await BadRequest(conn, env);
+                return;
+            }
+
+            await session.Stream.WriteAsync(data);
+
+            session.ReceivedBytes += data.Length;
+
+            await Reply(conn, env, "ok", new
+            {
+                transferId = p.TransferId,
+                receivedBytes = session.ReceivedBytes
+            });
+        }
+        catch (IOException ex)
+        {
+            Debug.WriteLine(ex);
+
+            await Reply(conn, env, "error",
+                new { code = "upload_write_failed" });
+        }
+        finally
+        {
+            session.Lock.Release();
+        }
+    }
+
+    private static async Task HandleCompleteUploadAsync(
+        ClientConnection conn,
+        Envelope env)
+    {
+        if (conn.AuthenticatedUserId is not long userId)
+        {
+            await Unauthorized(conn, env);
+            return;
+        }
+
+        var p = env.Payload?.Deserialize<CompleteUploadPayload>(Json);
+
+        if (p is null || string.IsNullOrWhiteSpace(p.TransferId))
+        {
+            await BadRequest(conn, env);
+            return;
+        }
+
+        if (!_uploads.TryGetValue(p.TransferId, out var session) ||
+            session.UserId != userId)
+        {
+            await Reply(conn, env, "error",
+                new { code = "upload_not_found" });
+            return;
+        }
+
+        await session.Lock.WaitAsync();
+
+        bool keepSession = false;
+        bool metadataSaved = false;
+        string? permanentPath = null;
+
+        try
+        {
+            if (session.ReceivedBytes != session.ExpectedSize)
+            {
+                keepSession = true;
+
+                await Reply(conn, env, "error",
+                    new { code = "incomplete_upload" });
+
+                return;
+            }
+
+            await session.Stream.FlushAsync();
+            await session.Stream.DisposeAsync();
+
+            string sha256;
+
+            await using (var input = File.OpenRead(session.TemporaryPath))
+            {
+                byte[] hash = await SHA256.HashDataAsync(input);
+                sha256 = Convert.ToHexString(hash);
+            }
+
+            string storageName = _fileStorage.CreateStorageName();
+            permanentPath = _fileStorage.CreatePermanentPath(storageName);
+
+            File.Move(session.TemporaryPath, permanentPath);
+
+            var file = _files.Save(
+                session.ConversationId,
+                userId,
+                session.FileName,
+                storageName,
+                session.ContentType,
+                session.ExpectedSize,
+                sha256);
+
+            metadataSaved = true;
+
+            var members = _conversations.GetMemberIds(
+                session.ConversationId);
+
+            var notification = new Envelope(
+                "file_shared",
+                "",
+                JsonSerializer.SerializeToElement(file, Json));
+
+            await BroadcastToMembersAsync(members, notification);
+
+            await Reply(conn, env, "ok", new
+            {
+                file.Id,
+                file.ConversationId,
+                file.SenderId,
+                file.FileName,
+                file.ContentType,
+                file.Size,
+                file.Sha256,
+                file.CreatedAt
+            });
+        }
+        catch (Exception ex) when (
+            ex is IOException or
+            Microsoft.Data.Sqlite.SqliteException or
+            UnauthorizedAccessException)
+        {
+            Debug.WriteLine(ex);
+
+            await Reply(conn, env, "error",
+                new { code = "upload_completion_failed" });
+        }
+        finally
+        {
+            session.Lock.Release();
+
+            if (!keepSession)
+            {
+                _uploads.TryRemove(p.TransferId, out _);
+
+                await session.Stream.DisposeAsync();
+
+                if (File.Exists(session.TemporaryPath))
+                    File.Delete(session.TemporaryPath);
+
+                if (!metadataSaved &&
+                    permanentPath is not null &&
+                    File.Exists(permanentPath))
+                {
+                    File.Delete(permanentPath);
+                }
+            }
+        }
+    }
+
+    private static async Task HandleDownloadFileAsync(
+        ClientConnection conn,
+        Envelope env)
+    {
+        if (conn.AuthenticatedUserId is not long userId)
+        {
+            await Unauthorized(conn, env);
+            return;
+        }
+
+        var p = env.Payload?.Deserialize<DownloadFilePayload>(Json);
+
+        if (p is null || p.FileId <= 0)
+        {
+            await BadRequest(conn, env);
+            return;
+        }
+
+        var file = _files.GetById(p.FileId);
+
+        if (file is null)
+        {
+            await Reply(conn, env, "error",
+                new { code = "file_not_found" });
+            return;
+        }
+
+        if (!_conversations.GetMemberIds(file.ConversationId)
+            .Contains(userId))
+        {
+            await Unauthorized(conn, env);
+            return;
+        }
+
+        if (!Guid.TryParseExact(file.StorageName, "N", out _))
+        {
+            await Reply(conn, env, "error",
+                new { code = "invalid_file_storage_name" });
+            return;
+        }
+
+        string path = _fileStorage.CreatePermanentPath(file.StorageName);
+
+        if (!File.Exists(path))
+        {
+            await Reply(conn, env, "error",
+                new { code = "file_missing_on_disk" });
+            return;
+        }
+
+        string transferId = Guid.NewGuid().ToString("N");
+
+        try
+        {
+            await Reply(conn, env, "ok", new
+            {
+                transferId,
+                file.Id,
+                file.FileName,
+                file.ContentType,
+                file.Size,
+                file.Sha256,
+                chunkSize = ChunkSize
+            });
+
+            await using var input = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                ChunkSize,
+                FileOptions.Asynchronous);
+
+            byte[] buffer = new byte[ChunkSize];
+            long offset = 0;
+
+            while (true)
+            {
+                int count = await input.ReadAsync(buffer);
+
+                if (count == 0)
+                    break;
+
+                string data = Convert.ToBase64String(
+                    buffer,
+                    0,
+                    count);
+
+                var chunk = new Envelope(
+                    "download_chunk",
+                    env.RequestId,
+                    JsonSerializer.SerializeToElement(new
+                    {
+                        transferId,
+                        fileId = file.Id,
+                        offset,
+                        data
+                    }, Json));
+
+                await conn.SendAsync(chunk);
+
+                offset += count;
+            }
+
+            await conn.SendAsync(new Envelope(
+                "download_complete",
+                env.RequestId,
+                JsonSerializer.SerializeToElement(new
+                {
+                    transferId,
+                    fileId = file.Id,
+                    totalBytes = offset
+                }, Json)));
+        }
+        catch (Exception ex) when (
+            ex is IOException or
+            OperationCanceledException or
+            ObjectDisposedException)
+        {
+            Debug.WriteLine(ex);
         }
     }
 

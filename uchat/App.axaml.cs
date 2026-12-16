@@ -1,3 +1,4 @@
+
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -22,6 +23,7 @@ public partial class App : Application
             var connection = new ClientConnectionService(endpoint);
             var authService = new TcpAuthenticationService(connection);
             var reconnectService = new ReconnectService(connection, authService);
+            var fileService = new TcpFileService(connection);
 
             var main = new MainViewModel(
                 authService,
@@ -36,6 +38,7 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 main.Dispose();
+                fileService.Dispose();
                 reconnectService.Dispose();
                 connection.Dispose();
             };
