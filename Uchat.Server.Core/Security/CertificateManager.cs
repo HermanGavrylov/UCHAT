@@ -25,11 +25,14 @@ public static class CertificateManager
         }
         else
         {
-            certificate = CreateCertificate();
-
-            File.WriteAllBytes(
-                pfxPath,
-                certificate.Export(X509ContentType.Pfx));
+            // Reload the new certificate from its PFX bytes: on macOS, SslStream can't
+            // use a certificate straight from CreateSelfSigned as a server certificate.
+            using (X509Certificate2 created = CreateCertificate())
+            {
+                byte[] pfx = created.Export(X509ContentType.Pfx);
+                File.WriteAllBytes(pfxPath, pfx);
+                certificate = new X509Certificate2(pfx, (string?)null);
+            }
 
             if (!OperatingSystem.IsWindows())
             {
