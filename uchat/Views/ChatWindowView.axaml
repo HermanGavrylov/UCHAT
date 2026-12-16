@@ -33,7 +33,7 @@
                 CornerRadius="16"
                 Padding="15">
 
-            <ScrollViewer>
+            <ScrollViewer x:Name="MessagesScroll">
                 <ItemsControl ItemsSource="{Binding Messages}">
 
                     <ItemsControl.ItemTemplate>
