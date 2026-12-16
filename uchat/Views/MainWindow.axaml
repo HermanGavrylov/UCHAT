@@ -15,6 +15,12 @@
         MinWidth="800"
         MinHeight="500">
 
-    <ContentControl Content="{Binding CurrentViewModel}" />
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#F5B041" Padding="12,6"
+                IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Text="{Binding ConnectionStatus}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+        </Border>
+        <ContentControl Content="{Binding CurrentViewModel}" />
+    </DockPanel>
 
 </Window>

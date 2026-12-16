@@ -8,7 +8,7 @@ using uchat.Services;
 
 namespace uchat.ViewModels;
 
-public partial class ChatWindowViewModel : ViewModelBase
+public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
 {
     private readonly IChatService _chatService;
     private readonly ConversationSummary _conversation;
@@ -45,6 +45,9 @@ public partial class ChatWindowViewModel : ViewModelBase
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();
     public bool IsEditing => EditingMessage is not null;
 
+    // After a reconnect: asks only for changes after the last seq we have.
+    public Task RefreshAsync() => LoadHistoryAsync();
+
     private async Task LoadHistoryAsync()
     {
         try
@@ -56,6 +59,8 @@ public partial class ChatWindowViewModel : ViewModelBase
 
             foreach (ChatChange change in history)
                 ApplyChange(change);
+
+            StatusMessage = string.Empty;
         }
         catch (Exception ex)
         {
