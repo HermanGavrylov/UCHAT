@@ -1,11 +1,10 @@
-
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:uchat.ViewModels"
              x:Class="uchat.Views.ChatWindowView"
              x:DataType="vm:ChatWindowViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto,Auto"
+    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto"
           Margin="25"
           Background="#F8FAFC">
 
@@ -48,6 +47,17 @@
                                         Margin="0,5"
                                         MaxWidth="450">
 
+                                    <Border.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Edit"
+                                                      Command="{Binding EditCommand}"
+                                                      IsEnabled="{Binding CanChange}"/>
+                                            <MenuItem Header="Delete"
+                                                      Command="{Binding DeleteCommand}"
+                                                      IsEnabled="{Binding CanChange}"/>
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
+
                                     <StackPanel Spacing="5">
                                         <TextBlock Text="{Binding SenderName}"
                                                    Foreground="#166534"
@@ -55,14 +65,47 @@
                                                    FontWeight="SemiBold"/>
 
                                         <TextBlock Text="{Binding Text}"
+                                                   IsVisible="{Binding !IsDeleted}"
                                                    Foreground="#000000"
                                                    FontSize="15"
                                                    TextWrapping="Wrap"/>
 
-                                        <TextBlock Text="{Binding Time}"
-                                                   Foreground="#4B5563"
-                                                   FontSize="11"
-                                                   HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding Text}"
+                                                   IsVisible="{Binding IsDeleted}"
+                                                   Foreground="#6B7280"
+                                                   FontStyle="Italic"
+                                                   FontSize="15"
+                                                   TextWrapping="Wrap"/>
+
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="6"
+                                                    HorizontalAlignment="Right">
+                                            <TextBlock Text="edited"
+                                                       IsVisible="{Binding IsEdited}"
+                                                       Foreground="#4B5563"
+                                                       FontSize="11"/>
+                                            <TextBlock Text="{Binding Time}"
+                                                       Foreground="#4B5563"
+                                                       FontSize="11"/>
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="4"
+                                                    HorizontalAlignment="Right"
+                                                    IsVisible="{Binding CanChange}">
+                                            <Button Content="Edit"
+                                                    Background="Transparent"
+                                                    Foreground="#166534"
+                                                    FontSize="12"
+                                                    Padding="6,2"
+                                                    Command="{Binding EditCommand}"/>
+                                            <Button Content="Delete"
+                                                    Background="Transparent"
+                                                    Foreground="#DC2626"
+                                                    FontSize="12"
+                                                    Padding="6,2"
+                                                    Command="{Binding DeleteCommand}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
 
@@ -81,14 +124,29 @@
                                                    FontWeight="SemiBold"/>
 
                                         <TextBlock Text="{Binding Text}"
+                                                   IsVisible="{Binding !IsDeleted}"
                                                    Foreground="#000000"
                                                    FontSize="15"
                                                    TextWrapping="Wrap"/>
 
-                                        <TextBlock Text="{Binding Time}"
+                                        <TextBlock Text="{Binding Text}"
+                                                   IsVisible="{Binding IsDeleted}"
                                                    Foreground="#6B7280"
-                                                   FontSize="11"
-                                                   HorizontalAlignment="Right"/>
+                                                   FontStyle="Italic"
+                                                   FontSize="15"
+                                                   TextWrapping="Wrap"/>
+
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="6"
+                                                    HorizontalAlignment="Right">
+                                            <TextBlock Text="edited"
+                                                       IsVisible="{Binding IsEdited}"
+                                                       Foreground="#6B7280"
+                                                       FontSize="11"/>
+                                            <TextBlock Text="{Binding Time}"
+                                                       Foreground="#6B7280"
+                                                       FontSize="11"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -104,7 +162,23 @@
                    Foreground="#DC2626"
                    Margin="0,8,0,0"/>
 
-        <Grid Grid.Row="3"
+        <Border Grid.Row="3"
+                IsVisible="{Binding IsEditing}"
+                Background="#FEF3C7"
+                CornerRadius="10"
+                Padding="12,6"
+                Margin="0,8,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Editing message. Enter saves, Esc cancels."
+                           Foreground="#92400E"
+                           VerticalAlignment="Center"/>
+                <Button Grid.Column="1"
+                        Content="Cancel"
+                        Command="{Binding CancelEditCommand}"/>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="4"
               ColumnDefinitions="*,Auto"
               Margin="0,12,0,0">
 
@@ -121,6 +195,8 @@
                 <TextBox.KeyBindings>
                     <KeyBinding Gesture="Enter"
                                 Command="{Binding SendCommand}"/>
+                    <KeyBinding Gesture="Escape"
+                                Command="{Binding CancelEditCommand}"/>
                 </TextBox.KeyBindings>
             </TextBox>
 

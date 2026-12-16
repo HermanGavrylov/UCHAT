@@ -81,6 +81,29 @@ public sealed class TcpChatService : IChatService, IDisposable
             .ToList();
     }
 
+    public async Task<ChatChange> EditMessageAsync(
+    long conversationId,
+    long messageId,
+    string text)
+    {
+        JsonElement body = await RequestAsync(
+            "edit_message",
+            new { conversationId, messageId, text });
+
+        return body.Deserialize<ChangeDto>(Json)!.ToModel();
+    }
+
+    public async Task<ChatChange> DeleteMessageAsync(
+        long conversationId,
+        long messageId)
+    {
+        JsonElement body = await RequestAsync(
+            "delete_message",
+            new { conversationId, messageId });
+
+        return body.Deserialize<ChangeDto>(Json)!.ToModel();
+    }
+
     private async Task<JsonElement> RequestAsync(
         string type,
         object? payload)

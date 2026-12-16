@@ -8,7 +8,7 @@ using uchat.Services;
 
 namespace uchat.ViewModels;
 
-public partial class ChatWindowViewModel : ViewModelBase
+public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
 {
     private readonly IChatService _chatService;
     private readonly ConversationSummary _conversation;
@@ -17,40 +17,38 @@ public partial class ChatWindowViewModel : ViewModelBase
     private readonly HashSet<long> _seenSeqs = new();
     private long _lastSeq;
 
-
     [ObservableProperty] private string _draft = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
-    public ChatWindowViewModel(
-        IChatService chatService,
-        ConversationSummary conversation,
-        AuthenticatedUser me,
-        Action onBack)
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditing))]
+    private ChatMessageItem? _editingMessage;
+
+    public ChatWindowViewModel(IChatService chatService, ConversationSummary conversation,
+        AuthenticatedUser me, Action onBack)
     {
         _chatService = chatService;
         _conversation = conversation;
         _me = me;
         _onBack = onBack;
-
         _chatService.MessageReceived += OnMessageReceived;
-        _ = LoadHistoryAsync();
         _chatService.MessageChanged += OnMessageChanged;
+        _ = LoadHistoryAsync();
     }
 
     public string Title => _conversation.Title;
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();
+    public bool IsEditing => EditingMessage is not null;
+
+    public Task RefreshAsync() => LoadHistoryAsync();
 
     private async Task LoadHistoryAsync()
     {
         try
         {
-            IReadOnlyList<ChatChange> history =
-                await _chatService.GetHistoryAsync(
-                    _conversation.ConversationId,
-                    _lastSeq);
-
-            foreach (ChatChange change in history)
-                ApplyChange(change);
+            var history = await _chatService.GetHistoryAsync(_conversation.ConversationId, _lastSeq);
+            foreach (ChatChange change in history) ApplyChange(change);
+            StatusMessage = string.Empty;
         }
         catch (Exception ex)
         {
@@ -63,20 +61,53 @@ public partial class ChatWindowViewModel : ViewModelBase
     private async Task Send()
     {
         string text = Draft.Trim();
-        if (text.Length == 0)
-            return;
+        if (text.Length == 0) return;
 
+        ChatMessageItem? editing = EditingMessage;
         Draft = string.Empty;
+        EditingMessage = null;
         StatusMessage = string.Empty;
         try
         {
-            Show(await _chatService.SendMessageAsync(_conversation.ConversationId, text));
+            if (editing is null)
+                Show(await _chatService.SendMessageAsync(_conversation.ConversationId, text));
+            else
+                ApplyChange(await _chatService.EditMessageAsync(
+                    _conversation.ConversationId, editing.MessageId, text));
         }
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
             Draft = text;
-            StatusMessage = "Message not sent.";
+            EditingMessage = editing;
+            StatusMessage = editing is null ? "Message not sent." : "Couldn't edit the message.";
+        }
+    }
+
+    [RelayCommand]
+    private void CancelEdit() { EditingMessage = null; Draft = string.Empty; }
+
+    private void StartEdit(ChatMessageItem item)
+    {
+        if (!item.CanChange) return;
+        EditingMessage = item;
+        Draft = item.Text;
+    }
+
+    private void Delete(ChatMessageItem item) { if (item.CanChange) _ = DeleteAsync(item); }
+
+    private async Task DeleteAsync(ChatMessageItem item)
+    {
+        if (EditingMessage == item) CancelEdit();
+        StatusMessage = string.Empty;
+        try
+        {
+            ApplyChange(await _chatService.DeleteMessageAsync(_conversation.ConversationId, item.MessageId));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            StatusMessage = "Couldn't delete the message.";
         }
     }
 
@@ -97,60 +128,37 @@ public partial class ChatWindowViewModel : ViewModelBase
 
     private void Show(ChatMessage message)
     {
-        if (!_seenSeqs.Add(message.Seq))
-            return;
-
+        if (!_seenSeqs.Add(message.Seq)) return;
         _lastSeq = Math.Max(_lastSeq, message.Seq);
-
-        string senderName = message.SenderId == _me.UserId
-            ? "You"
-            : _conversation.Title;
-
-        Messages.Add(new ChatMessageItem(
-            message with { SenderName = senderName },
-            _me.UserId));
+        string senderName = message.SenderId == _me.UserId ? "You" : _conversation.Title;
+        Messages.Add(new ChatMessageItem(message with { SenderName = senderName },
+            _me.UserId, StartEdit, Delete));
     }
 
     private void ApplyChange(ChatChange change)
     {
-        if (!_seenSeqs.Add(change.Seq))
-            return;
-
+        if (!_seenSeqs.Add(change.Seq)) return;
         _lastSeq = Math.Max(_lastSeq, change.Seq);
 
-        ChatMessageItem? existing = Messages.FirstOrDefault(
-            message => message.MessageId == change.MessageId);
+        ChatMessageItem? existing = Messages.FirstOrDefault(m => m.MessageId == change.MessageId);
 
         switch (change.ChangeType)
         {
             case "create":
                 {
-                    if (existing is not null || change.Text is null)
-                        return;
-
-                    string senderName = change.ActorId == _me.UserId
-                        ? "You"
-                        : _conversation.Title;
-
-                    var message = new ChatMessage(
-                        change.Seq,
-                        change.MessageId,
-                        change.ConversationId,
-                        change.ActorId,
-                        senderName,
-                        change.Text,
-                        change.CreatedAt);
-
-                    Messages.Add(new ChatMessageItem(message, _me.UserId));
+                    if (existing is not null || change.Text is null) return;
+                    string senderName = change.ActorId == _me.UserId ? "You" : _conversation.Title;
+                    var message = new ChatMessage(change.Seq, change.MessageId, change.ConversationId,
+                        change.ActorId, senderName, change.Text, change.CreatedAt);
+                    Messages.Add(new ChatMessageItem(message, _me.UserId, StartEdit, Delete));
                     break;
                 }
-
             case "edit":
                 existing?.ApplyEdit(change.Seq, change.Text ?? string.Empty);
                 break;
-
             case "delete":
                 existing?.ApplyDelete(change.Seq);
+                if (existing is not null && EditingMessage == existing) CancelEdit();
                 break;
         }
     }
@@ -158,9 +166,10 @@ public partial class ChatWindowViewModel : ViewModelBase
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
             _chatService.MessageReceived -= OnMessageReceived;
             _chatService.MessageChanged -= OnMessageChanged;
-
+        }
         base.Dispose(disposing);
     }
 }
