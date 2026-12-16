@@ -1,6 +1,8 @@
 
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using uchat.Models;
 
 namespace uchat.ViewModels;
@@ -42,11 +44,28 @@ public sealed class ChatMessageItem : INotifyPropertyChanged
     public bool IsDeleted
     {
         get => _isDeleted;
-        private set => SetProperty(ref _isDeleted, value);
+        private set
+        {
+            SetProperty(ref _isDeleted, value);
+            OnPropertyChanged(nameof(CanChange));
+        }
     }
 
-    public ChatMessageItem(ChatMessage message, long currentUserId)
+    /// <summary>Only the author can edit or delete, and not after it is deleted.</summary>
+    public bool CanChange => IsMine && !IsDeleted;
+
+    public ICommand EditCommand { get; }
+    public ICommand DeleteCommand { get; }
+
+    public ChatMessageItem(
+        ChatMessage message,
+        long currentUserId,
+        Action<ChatMessageItem> onEdit,
+        Action<ChatMessageItem> onDelete)
     {
+        EditCommand = new RelayCommand(() => onEdit(this));
+        DeleteCommand = new RelayCommand(() => onDelete(this));
+
         Seq = message.Seq;
         MessageId = message.MessageId;
         ConversationId = message.ConversationId;

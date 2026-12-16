@@ -15,4 +15,6 @@ public interface IChatService
     Task<IReadOnlyList<ChatChange>> GetHistoryAsync(
         long conversationId,
         long afterSeq);
+    Task<ChatChange> EditMessageAsync(long conversationId, long messageId, string text);
+    Task<ChatChange> DeleteMessageAsync(long conversationId, long messageId);
 }

@@ -21,6 +21,10 @@ public partial class ChatWindowViewModel : ViewModelBase
     [ObservableProperty] private string _draft = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditing))]
+    private ChatMessageItem? _editingMessage;
+
     public ChatWindowViewModel(
         IChatService chatService,
         ConversationSummary conversation,
@@ -39,6 +43,7 @@ public partial class ChatWindowViewModel : ViewModelBase
 
     public string Title => _conversation.Title;
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();
+    public bool IsEditing => EditingMessage is not null;
 
     private async Task LoadHistoryAsync()
     {
@@ -66,17 +71,64 @@ public partial class ChatWindowViewModel : ViewModelBase
         if (text.Length == 0)
             return;
 
+        ChatMessageItem? editing = EditingMessage;
         Draft = string.Empty;
+        EditingMessage = null;
         StatusMessage = string.Empty;
         try
         {
-            Show(await _chatService.SendMessageAsync(_conversation.ConversationId, text));
+            if (editing is null)
+                Show(await _chatService.SendMessageAsync(_conversation.ConversationId, text));
+            else
+                ApplyChange(await _chatService.EditMessageAsync(
+                    _conversation.ConversationId, editing.MessageId, text));
         }
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
             Draft = text;
-            StatusMessage = "Message not sent.";
+            EditingMessage = editing;
+            StatusMessage = editing is null ? "Message not sent." : "Couldn't edit the message.";
+        }
+    }
+
+    [RelayCommand]
+    private void CancelEdit()
+    {
+        EditingMessage = null;
+        Draft = string.Empty;
+    }
+
+    private void StartEdit(ChatMessageItem item)
+    {
+        if (!item.CanChange)
+            return;
+
+        EditingMessage = item;
+        Draft = item.Text;
+    }
+
+    private void Delete(ChatMessageItem item)
+    {
+        if (item.CanChange)
+            _ = DeleteAsync(item);
+    }
+
+    private async Task DeleteAsync(ChatMessageItem item)
+    {
+        if (EditingMessage == item)
+            CancelEdit();
+
+        StatusMessage = string.Empty;
+        try
+        {
+            ApplyChange(await _chatService.DeleteMessageAsync(
+                _conversation.ConversationId, item.MessageId));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            StatusMessage = "Couldn't delete the message.";
         }
     }
 
@@ -108,7 +160,9 @@ public partial class ChatWindowViewModel : ViewModelBase
 
         Messages.Add(new ChatMessageItem(
             message with { SenderName = senderName },
-            _me.UserId));
+            _me.UserId,
+            StartEdit,
+            Delete));
     }
 
     private void ApplyChange(ChatChange change)
@@ -141,7 +195,7 @@ public partial class ChatWindowViewModel : ViewModelBase
                         change.Text,
                         change.CreatedAt);
 
-                    Messages.Add(new ChatMessageItem(message, _me.UserId));
+                    Messages.Add(new ChatMessageItem(message, _me.UserId, StartEdit, Delete));
                     break;
                 }
 
@@ -151,6 +205,8 @@ public partial class ChatWindowViewModel : ViewModelBase
 
             case "delete":
                 existing?.ApplyDelete(change.Seq);
+                if (existing is not null && EditingMessage == existing)
+                    CancelEdit();
                 break;
         }
     }
@@ -158,8 +214,10 @@ public partial class ChatWindowViewModel : ViewModelBase
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
             _chatService.MessageReceived -= OnMessageReceived;
             _chatService.MessageChanged -= OnMessageChanged;
+        }
 
         base.Dispose(disposing);
     }
