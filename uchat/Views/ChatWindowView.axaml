@@ -55,7 +55,7 @@
                                         Margin="0,5"
                                         MaxWidth="450">
 
-                                    <!-- Right click (two-finger click on a Mac) to edit or delete -->
+                                    <!-- Edit/Delete buttons below, and the same in a right-click menu -->
                                     <Border.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="Edit"
@@ -89,6 +89,24 @@
                                             <TextBlock Text="{Binding Time}"
                                                        Foreground="#4B5563"
                                                        FontSize="11"/>
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="4"
+                                                    HorizontalAlignment="Right"
+                                                    IsVisible="{Binding CanChange}">
+                                            <Button Content="Edit"
+                                                    Background="Transparent"
+                                                    Foreground="#166534"
+                                                    FontSize="12"
+                                                    Padding="6,2"
+                                                    Command="{Binding EditCommand}"/>
+                                            <Button Content="Delete"
+                                                    Background="Transparent"
+                                                    Foreground="#DC2626"
+                                                    FontSize="12"
+                                                    Padding="6,2"
+                                                    Command="{Binding DeleteCommand}"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
