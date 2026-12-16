@@ -1,4 +1,3 @@
-
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -21,11 +20,13 @@ public partial class App : Application
             ServerEndpoint.TryParse(desktop.Args, out ServerEndpoint? endpoint))
         {
             var connection = new ClientConnectionService(endpoint);
+            var authService = new TcpAuthenticationService(connection);
+            var reconnectService = new ReconnectService(connection, authService);
 
             var main = new MainViewModel(
-                new TcpAuthenticationService(connection),
-                user => new TcpChatService(connection)
-            );
+                authService,
+                user => new TcpChatService(connection),
+                reconnectService);
 
             desktop.MainWindow = new MainWindow
             {
@@ -35,6 +36,7 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 main.Dispose();
+                reconnectService.Dispose();
                 connection.Dispose();
             };
         }

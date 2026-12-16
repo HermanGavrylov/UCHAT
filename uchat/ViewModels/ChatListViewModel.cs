@@ -7,7 +7,7 @@ using uchat.Services;
 
 namespace uchat.ViewModels;
 
-public partial class ChatListViewModel : ViewModelBase
+public partial class ChatListViewModel : ViewModelBase, IRefreshable
 {
     private readonly IChatService _chatService;
     private readonly Action<ConversationSummary> _onOpenChat;
@@ -26,6 +26,9 @@ public partial class ChatListViewModel : ViewModelBase
         _onOpenChat = onOpenChat;
         _ = LoadConversationsAsync();
     }
+
+    // After a reconnect: reload the list.
+    public Task RefreshAsync() => LoadConversationsAsync();
 
     private async Task LoadConversationsAsync()
     {

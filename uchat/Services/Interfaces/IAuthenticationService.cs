@@ -9,4 +9,7 @@ public interface IAuthenticationService
     Task<AuthenticationResult> RegisterAsync(
         string username,
         string password);
+
+    /// <summary>Connects again and logs in with the last username and password that worked.</summary>
+    Task<AuthenticationResult> ReauthenticateAsync();
 }

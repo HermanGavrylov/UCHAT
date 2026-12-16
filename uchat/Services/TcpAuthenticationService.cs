@@ -1,4 +1,3 @@
-
 using System.Text.Json;
 using Uchat.Shared.Protocol;
 
@@ -13,6 +12,9 @@ public sealed class TcpAuthenticationService : IAuthenticationService
 
     private readonly IClientConnectionService _connection;
 
+
+    private (string Username, string Password)? _lastCredentials;
+
     public TcpAuthenticationService(IClientConnectionService connection) =>
         _connection = connection;
 
@@ -25,6 +27,11 @@ public sealed class TcpAuthenticationService : IAuthenticationService
         string username,
         string password) =>
         SendAsync(RegisterType, username, password);
+
+    public Task<AuthenticationResult> ReauthenticateAsync() =>
+        _lastCredentials is { } credentials
+            ? SendAsync(LoginType, credentials.Username, credentials.Password)
+            : Task.FromResult(AuthenticationResult.Failed(AuthenticationError.Unknown));
 
     private async Task<AuthenticationResult> SendAsync(
         string type,
@@ -39,12 +46,17 @@ public sealed class TcpAuthenticationService : IAuthenticationService
                 type,
                 new { username, password });
 
-            return response.Type switch
+            AuthenticationResult result = response.Type switch
             {
                 OkType => HandleSuccess(response, username),
                 ErrorType => AuthenticationResult.Failed(MapError(response)),
                 _ => AuthenticationResult.Failed(AuthenticationError.Unknown)
             };
+
+            if (result.Success)
+                _lastCredentials = (username, password);
+
+            return result;
         }
         catch (ConnectionException)
         {
