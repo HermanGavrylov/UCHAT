@@ -1,12 +1,13 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.Input;
 using uchat.Models;
 
 namespace uchat.ViewModels;
 
-public sealed class ChatMessageItem : INotifyPropertyChanged
+public sealed class ChatMessageItem : INotifyPropertyChanged, IDisposable
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -16,6 +17,8 @@ public sealed class ChatMessageItem : INotifyPropertyChanged
     public long SenderId { get; }
     public bool IsMine { get; }
     public string Time { get; }
+
+    public long ImageFileId { get; }
 
     private string _senderName;
     public string SenderName { get => _senderName; private set => SetProperty(ref _senderName, value); }
@@ -30,10 +33,41 @@ public sealed class ChatMessageItem : INotifyPropertyChanged
     public bool IsDeleted
     {
         get => _isDeleted;
-        private set { SetProperty(ref _isDeleted, value); OnPropertyChanged(nameof(CanChange)); }
+        private set
+        {
+            SetProperty(ref _isDeleted, value);
+            OnPropertyChanged(nameof(CanChange));
+            OnPropertyChanged(nameof(CanEdit));
+            OnPropertyChanged(nameof(IsImage));
+            OnPropertyChanged(nameof(IsPlainText));
+        }
     }
 
+    private bool _isPicture;
+
+    public bool IsImage => _isPicture && !IsDeleted;
+
+    public bool IsPlainText => !_isPicture && !IsDeleted;
+
+    private Bitmap? _image;
+    public Bitmap? Image
+    {
+        get => _image;
+        private set
+        {
+            SetProperty(ref _image, value);
+            OnPropertyChanged(nameof(HasImage));
+        }
+    }
+
+    public bool HasImage => Image is not null;
+
+    private string _imageStatus = "Loading picture...";
+    public string ImageStatus { get => _imageStatus; private set => SetProperty(ref _imageStatus, value); }
+
     public bool CanChange => IsMine && !IsDeleted;
+
+    public bool CanEdit => CanChange && !_isPicture;
 
     public ICommand EditCommand { get; }
     public ICommand DeleteCommand { get; }
@@ -52,10 +86,28 @@ public sealed class ChatMessageItem : INotifyPropertyChanged
         _senderName = message.SenderName;
         _text = message.Text;
         Time = message.CreatedAt.ToLocalTime().ToString("HH:mm");
+
+        if (ImageMessage.TryParse(message.Text, out long fileId))
+        {
+            _isPicture = true;
+            ImageFileId = fileId;
+        }
+    }
+    public void UpdateSenderName(string senderName) => SenderName = senderName;
+
+    public void SetImage(Bitmap bitmap)
+    {
+        if (IsDeleted)
+        {
+            bitmap.Dispose();
+            return;
+        }
+
+        Image?.Dispose();
+        Image = bitmap;
     }
 
-    /// <summary>Group chats learn member names after the messages arrive.</summary>
-    public void UpdateSenderName(string senderName) => SenderName = senderName;
+    public void SetImageFailed() => ImageStatus = "Couldn't load the picture.";
 
     public void ApplyEdit(long sequence, string newText)
     {
@@ -69,6 +121,17 @@ public sealed class ChatMessageItem : INotifyPropertyChanged
         if (sequence <= Seq || IsDeleted) return;
         Seq = sequence; Text = "This message was deleted"; IsDeleted = true;
         OnPropertyChanged(nameof(Seq));
+
+        Bitmap? old = Image;
+        Image = null;
+        old?.Dispose();
+    }
+
+    public void Dispose()
+    {
+        Bitmap? old = Image;
+        Image = null;
+        old?.Dispose();
     }
 
     private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)

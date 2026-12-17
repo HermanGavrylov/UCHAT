@@ -4,7 +4,12 @@
              x:Class="uchat.Views.ChatWindowView"
              x:DataType="vm:ChatWindowViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto"
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CloseViewerCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Panel>
+    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto"
           Margin="25"
           Background="#F8FAFC">
 
@@ -67,7 +72,7 @@
                                         <ContextMenu>
                                             <MenuItem Header="Edit"
                                                       Command="{Binding EditCommand}"
-                                                      IsEnabled="{Binding CanChange}"/>
+                                                      IsEnabled="{Binding CanEdit}"/>
                                             <MenuItem Header="Delete"
                                                       Command="{Binding DeleteCommand}"
                                                       IsEnabled="{Binding CanChange}"/>
@@ -81,10 +86,30 @@
                                                    FontWeight="SemiBold"/>
 
                                         <TextBlock Text="{Binding Text}"
-                                                   IsVisible="{Binding !IsDeleted}"
+                                                   IsVisible="{Binding IsPlainText}"
                                                    Foreground="#000000"
                                                    FontSize="15"
                                                    TextWrapping="Wrap"/>
+
+                                        <Panel IsVisible="{Binding IsImage}">
+                                            <Button IsVisible="{Binding HasImage}"
+                                                    Background="Transparent"
+                                                    Padding="0"
+                                                    Cursor="Hand"
+                                                    ToolTip.Tip="Click to open"
+                                                    Command="{Binding $parent[ItemsControl].DataContext.OpenPictureCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <Image Source="{Binding Image}"
+                                                       MaxWidth="300"
+                                                       MaxHeight="300"
+                                                       Stretch="Uniform"/>
+                                            </Button>
+                                            <TextBlock Text="{Binding ImageStatus}"
+                                                       IsVisible="{Binding !HasImage}"
+                                                       Foreground="#6B7280"
+                                                       FontStyle="Italic"
+                                                       FontSize="13"/>
+                                        </Panel>
 
                                         <TextBlock Text="{Binding Text}"
                                                    IsVisible="{Binding IsDeleted}"
@@ -114,7 +139,8 @@
                                                     Foreground="#166534"
                                                     FontSize="12"
                                                     Padding="6,2"
-                                                    Command="{Binding EditCommand}"/>
+                                                    Command="{Binding EditCommand}"
+                                                    IsVisible="{Binding CanEdit}"/>
                                             <Button Content="Delete"
                                                     Background="Transparent"
                                                     Foreground="#DC2626"
@@ -140,10 +166,30 @@
                                                    FontWeight="SemiBold"/>
 
                                         <TextBlock Text="{Binding Text}"
-                                                   IsVisible="{Binding !IsDeleted}"
+                                                   IsVisible="{Binding IsPlainText}"
                                                    Foreground="#000000"
                                                    FontSize="15"
                                                    TextWrapping="Wrap"/>
+
+                                        <Panel IsVisible="{Binding IsImage}">
+                                            <Button IsVisible="{Binding HasImage}"
+                                                    Background="Transparent"
+                                                    Padding="0"
+                                                    Cursor="Hand"
+                                                    ToolTip.Tip="Click to open"
+                                                    Command="{Binding $parent[ItemsControl].DataContext.OpenPictureCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <Image Source="{Binding Image}"
+                                                       MaxWidth="300"
+                                                       MaxHeight="300"
+                                                       Stretch="Uniform"/>
+                                            </Button>
+                                            <TextBlock Text="{Binding ImageStatus}"
+                                                       IsVisible="{Binding !HasImage}"
+                                                       Foreground="#6B7280"
+                                                       FontStyle="Italic"
+                                                       FontSize="13"/>
+                                        </Panel>
 
                                         <TextBlock Text="{Binding Text}"
                                                    IsVisible="{Binding IsDeleted}"
@@ -194,11 +240,60 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="4"
-              ColumnDefinitions="*,Auto"
+        <Border Grid.Row="4"
+                IsVisible="{Binding IsEmojiPanelOpen}"
+                Background="#FFFFFF"
+                BorderBrush="#CBD5E1"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="8"
+                Margin="0,8,0,0">
+            <ItemsControl ItemsSource="{Binding Emojis}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Button Content="{Binding}"
+                                FontSize="20"
+                                Background="Transparent"
+                                Padding="6,2"
+                                Command="{Binding $parent[ItemsControl].DataContext.InsertEmojiCommand}"
+                                CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <Grid Grid.Row="5"
+              ColumnDefinitions="Auto,Auto,*,Auto"
               Margin="0,12,0,0">
 
-            <TextBox Text="{Binding Draft}"
+            <Button Content="😀"
+                    ToolTip.Tip="Emoji"
+                    FontSize="18"
+                    Background="#E5E7EB"
+                    CornerRadius="12"
+                    Padding="10,6"
+                    VerticalAlignment="Center"
+                    Command="{Binding ToggleEmojiPanelCommand}"/>
+
+            <Button Grid.Column="1"
+                    Content="📷"
+                    ToolTip.Tip="Send a picture"
+                    FontSize="18"
+                    Background="#E5E7EB"
+                    CornerRadius="12"
+                    Padding="10,6"
+                    Margin="8,0,0,0"
+                    VerticalAlignment="Center"
+                    IsEnabled="{Binding CanSendPicture}"
+                    Click="OnSendPictureClick"/>
+
+            <TextBox Grid.Column="2"
+                     Text="{Binding Draft}"
                      Watermark="Write a message..."
                      MinHeight="44"
                      Background="#FFFFFF"
@@ -206,6 +301,7 @@
                      BorderBrush="#CBD5E1"
                      CornerRadius="12"
                      Padding="12"
+                     Margin="10,0,0,0"
                      VerticalAlignment="Center">
 
                 <TextBox.KeyBindings>
@@ -216,7 +312,7 @@
                 </TextBox.KeyBindings>
             </TextBox>
 
-            <Button Grid.Column="1"
+            <Button Grid.Column="3"
                     Content="Send"
                     Margin="10,0,0,0"
                     Background="#2563EB"
@@ -228,4 +324,29 @@
         </Grid>
 
     </Grid>
+
+    <!-- Picture viewer: click a picture to open it, Esc or ✕ closes it -->
+    <Grid IsVisible="{Binding IsViewerVisible}"
+          Background="#E6000000"
+          RowDefinitions="Auto,*">
+        <Button Content="✕  Close"
+                HorizontalAlignment="Right"
+                Margin="0,16,16,8"
+                Background="#374151"
+                Foreground="#FFFFFF"
+                CornerRadius="8"
+                Padding="14,8"
+                Command="{Binding CloseViewerCommand}"/>
+        <Image Grid.Row="1"
+               Source="{Binding ViewerImage}"
+               Stretch="Uniform"
+               StretchDirection="DownOnly"
+               Margin="24,0,24,24"/>
+        <TextBlock Grid.Row="1"
+                   Text="{Binding ViewerStatus}"
+                   Foreground="#FFFFFF"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"/>
+    </Grid>
+    </Panel>
 </UserControl>

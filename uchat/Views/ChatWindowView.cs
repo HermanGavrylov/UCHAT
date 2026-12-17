@@ -1,5 +1,7 @@
 using System.Collections.Specialized;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using uchat.ViewModels;
 
@@ -34,6 +36,28 @@ public partial class ChatWindowView : UserControl
     {
         if (e.Action == NotifyCollectionChangedAction.Add)
             ScrollToEndLater();
+    }
+
+    private async void OnSendPictureClick(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null || TopLevel.GetTopLevel(this) is not { } topLevel)
+            return;
+
+        IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(
+            new FilePickerOpenOptions
+            {
+                Title = "Choose a picture",
+                AllowMultiple = false,
+                FileTypeFilter = [FilePickerFileTypes.ImageAll]
+            });
+
+        string? path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+
+        foreach (IStorageFile file in files)
+            file.Dispose();
+
+        if (path is not null)
+            await _viewModel.SendPictureAsync(path);
     }
 
     private void ScrollToEndLater() =>
