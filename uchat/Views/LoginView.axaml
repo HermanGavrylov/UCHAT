@@ -6,69 +6,135 @@
              x:Class="uchat.Views.LoginView"
              x:DataType="vm:LoginViewModel">
 
-    <Grid Background="#F5F6FA">
+    <Grid Background="#0B1120">
 
-        <Border Width="380"
-                Padding="35"
-                Background="White"
-                CornerRadius="16"
+        <Border Width="420"
+                Padding="38"
+                Background="#111C2E"
+                BorderBrush="#24334A"
+                BorderThickness="1"
+                CornerRadius="20"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center">
 
-            <StackPanel Spacing="18">
+            <StackPanel Spacing="20">
 
-                <TextBlock Text="Welcome to UChat"
-                           FontSize="28"
-                           FontWeight="Bold"
-                           Foreground="#171717"
-                           HorizontalAlignment="Center"/>
+                <StackPanel Spacing="10"
+                            HorizontalAlignment="Center">
 
-                <TextBlock Text="Sign in to continue"
-                           Foreground="#777777"
-                           HorizontalAlignment="Center"/>
+                    <Border Width="58"
+                            Height="58"
+                            CornerRadius="17"
+                            Background="#3478F6">
+                        <TextBlock Text="U"
+                                   FontSize="34"
+                                   FontWeight="Bold"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
 
-                <TextBox Watermark="Username"
-                         Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="UChat"
+                               FontSize="26"
+                               FontWeight="Bold"
+                               Foreground="#F1F5FC"
+                               HorizontalAlignment="Center"/>
 
-                <TextBox Watermark="Password"
-                         PasswordChar="●"
-                         Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="YOUR SPACE TO CONNECT"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="#8191AA"
+                               LetterSpacing="1.5"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
 
-                <TextBlock Text="{Binding ErrorMessage}"
-                           Foreground="#DC2626"
-                           TextWrapping="Wrap"/>
+                <Border Height="1"
+                        Background="#24334A"
+                        Margin="0,3"/>
 
-                <Button Content="Sign in"
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Welcome back"
+                               FontSize="23"
+                               FontWeight="Bold"
+                               Foreground="#F1F5FC"
+                               HorizontalAlignment="Center"/>
+
+                    <TextBlock Text="Sign in to continue to your conversations."
+                               FontSize="12"
+                               Foreground="#8191AA"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="USERNAME"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="#A8B7CD"
+                               LetterSpacing="1"/>
+
+                    <TextBox Watermark="Enter your username"
+                             MinHeight="44"
+                             Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="PASSWORD"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="#A8B7CD"
+                               LetterSpacing="1"/>
+
+                    <TextBox Watermark="Enter your password"
+                             PasswordChar="●"
+                             MinHeight="44"
+                             Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+
+                <Border Background="#351D2B"
+                        BorderBrush="#713449"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="10"
+                        IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               Foreground="#FFB4C0"
+                               FontSize="12"
+                               TextWrapping="Wrap"/>
+                </Border>
+
+                <Button Content="Sign in  →"
                         Command="{Binding LoginCommand}"
                         IsEnabled="{Binding IsBusy, Converter={x:Static converters:BoolConverters.Not}}"
-                        Background="#2563EB"
+                        Background="#3478F6"
                         Foreground="White"
-                        HorizontalAlignment="Stretch"
+                        BorderThickness="0"
                         HorizontalContentAlignment="Center"
-                        Height="42"
+                        VerticalContentAlignment="Center"
+                        HorizontalAlignment="Stretch"
+                        Height="46"
+                        FontSize="14"
                         FontWeight="SemiBold"/>
 
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Center"
                             Spacing="5">
-
                     <TextBlock Text="Don't have an account?"
-                               Foreground="#555555"
+                               Foreground="#8191AA"
+                               FontSize="12"
                                VerticalAlignment="Center"/>
 
-                    <Button Content="Register"
+                    <Button Content="Create one"
                             Command="{Binding GoToRegisterCommand}"
                             Background="Transparent"
-                            Foreground="#2563EB"
-                            Padding="5,0"
+                            BorderThickness="0"
+                            Foreground="#78A9FF"
+                            Padding="4,2"
+                            FontSize="12"
                             VerticalAlignment="Center"/>
-
                 </StackPanel>
 
             </StackPanel>
-
         </Border>
-
     </Grid>
-
 </UserControl>

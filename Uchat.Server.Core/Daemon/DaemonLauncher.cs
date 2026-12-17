@@ -121,6 +121,11 @@ public static class DaemonLauncher
         long ConversationId,
         long MessageId);
 
+    private record SetReactionPayload(
+        long ConversationId,
+        long MessageId,
+        string Emoji);
+
     private record BeginUploadPayload(
         long ConversationId,
         string FileName,
@@ -379,6 +384,8 @@ public static class DaemonLauncher
 
             case "delete_message":
                 return HandleDeleteMessageAsync(conn, env);
+            case "set_reaction":
+                return HandleSetReactionAsync(conn, env);
 
             case "begin_upload":
                 return HandleBeginUploadAsync(conn, env);
@@ -1007,6 +1014,68 @@ public static class DaemonLauncher
                 new { code = "message_already_deleted" });
         }
     }
+
+
+    private static async Task HandleSetReactionAsync(
+        ClientConnection conn,
+        Envelope env)
+    {
+        if (conn.AuthenticatedUserId is not long currentUserId)
+        {
+            await Unauthorized(conn, env);
+            return;
+        }
+
+        var p = env.Payload?.Deserialize<SetReactionPayload>(Json);
+
+        if (p is null ||
+            p.ConversationId <= 0 ||
+            p.MessageId <= 0 ||
+            string.IsNullOrWhiteSpace(p.Emoji))
+        {
+            await BadRequest(conn, env);
+            return;
+        }
+
+        try
+        {
+            var change = _messages.SetReaction(
+                p.ConversationId,
+                p.MessageId,
+                currentUserId,
+                p.Emoji);
+
+            var members = _conversations.GetMemberIds(
+                p.ConversationId);
+
+            var notification = new Envelope(
+                "message_changed",
+                "",
+                JsonSerializer.SerializeToElement(change, Json));
+            await BroadcastToMembersAsync(members, notification);
+
+            await Reply(conn, env, "ok", change);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            await Unauthorized(conn, env);
+        }
+        catch (KeyNotFoundException)
+        {
+            await Reply(conn, env, "error",
+                new { code = "message_not_found" });
+        }
+        catch (InvalidOperationException)
+        {
+            await Reply(conn, env, "error",
+                new { code = "message_already_deleted" });
+        }
+        catch (ArgumentException)
+        {
+            await BadRequest(conn, env);
+        }
+    }
+
 
     private static async Task BroadcastToMembersAsync(
         IEnumerable<long> memberIds,

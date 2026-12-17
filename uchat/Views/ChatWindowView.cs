@@ -1,5 +1,7 @@
+
 using System.Collections.Specialized;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using uchat.ViewModels;
 
@@ -36,6 +38,23 @@ public partial class ChatWindowView : UserControl
             ScrollToEndLater();
     }
 
+    private void MessageBorder_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount != 2)
+            return;
+
+        if (sender is not Border border ||
+            border.DataContext is not ChatMessageItem message)
+            return;
+
+        if (message.ReactCommand.CanExecute("❤️"))
+            message.ReactCommand.Execute("❤️");
+
+        e.Handled = true;
+    }
+
     private void ScrollToEndLater() =>
-        Dispatcher.UIThread.Post(() => MessagesScroll.ScrollToEnd(), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () => MessagesScroll.ScrollToEnd(),
+            DispatcherPriority.Background);
 }

@@ -104,6 +104,20 @@ public sealed class TcpChatService : IChatService, IDisposable
         return body.Deserialize<ChangeDto>(Json)!.ToModel();
     }
 
+
+    public async Task<ChatChange> SetReactionAsync(
+        long conversationId,
+        long messageId,
+        string emoji)
+    {
+        JsonElement body = await RequestAsync(
+            "set_reaction",
+            new { conversationId, messageId, emoji });
+
+        return body.Deserialize<ChangeDto>(Json)!.ToModel();
+    }
+
+
     private async Task<JsonElement> RequestAsync(
         string type,
         object? payload)

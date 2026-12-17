@@ -23,6 +23,11 @@ public sealed record MessageChangeRecord(
 
 public sealed class MessageRepository(Database db)
 {
+    private static readonly HashSet<string> AllowedReactions =
+    [
+        "👍", "❤️", "😂", "😮", "😢", "🔥"
+    ];
+
     public MessageRecord SaveMessage(
         long conversationId,
         long senderId,
@@ -198,6 +203,115 @@ public sealed class MessageRepository(Database db)
         return change;
     }
 
+    public MessageChangeRecord SetReaction(
+        long conversationId,
+        long messageId,
+        long userId,
+        string emoji)
+    {
+        if (!AllowedReactions.Contains(emoji))
+            throw new ArgumentException("Unsupported reaction.");
+
+        using var conn = db.Open();
+        using var transaction = conn.BeginTransaction();
+
+        EnsureMember(conn, transaction, conversationId, userId);
+        EnsureMessageCanBeReactedTo(
+            conn,
+            transaction,
+            conversationId,
+            messageId);
+
+        string? currentEmoji;
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = transaction;
+            cmd.CommandText = """
+                SELECT emoji
+                FROM message_reactions
+                WHERE message_id = $messageId
+                  AND user_id = $userId;
+                """;
+
+            cmd.Parameters.AddWithValue("$messageId", messageId);
+            cmd.Parameters.AddWithValue("$userId", userId);
+
+            currentEmoji = cmd.ExecuteScalar() as string;
+        }
+
+        string? newEmoji = currentEmoji == emoji ? null : emoji;
+
+        if (newEmoji is null)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = transaction;
+            cmd.CommandText = """
+                DELETE FROM message_reactions
+                WHERE message_id = $messageId
+                  AND user_id = $userId;
+                """;
+
+            cmd.Parameters.AddWithValue("$messageId", messageId);
+            cmd.Parameters.AddWithValue("$userId", userId);
+            cmd.ExecuteNonQuery();
+        }
+        else
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = transaction;
+            cmd.CommandText = """
+                INSERT INTO message_reactions (
+                    message_id,
+                    user_id,
+                    emoji,
+                    created_at
+                )
+                VALUES (
+                    $messageId,
+                    $userId,
+                    $emoji,
+                    $createdAt
+                )
+                ON CONFLICT(message_id, user_id)
+                DO UPDATE SET
+                    emoji = excluded.emoji,
+                    created_at = excluded.created_at;
+                """;
+
+            cmd.Parameters.AddWithValue("$messageId", messageId);
+            cmd.Parameters.AddWithValue("$userId", userId);
+            cmd.Parameters.AddWithValue("$emoji", newEmoji);
+            cmd.Parameters.AddWithValue(
+                "$createdAt",
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+            cmd.ExecuteNonQuery();
+        }
+
+        long sequence = GetNextSequence(
+            conn,
+            transaction,
+            conversationId);
+
+        long createdAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        var change = InsertChange(
+            conn,
+            transaction,
+            sequence,
+            conversationId,
+            messageId,
+            "reaction",
+            userId,
+            newEmoji,
+            createdAt);
+
+        transaction.Commit();
+
+        return change;
+    }
+
     public List<MessageChangeRecord> GetHistory(
         long conversationId,
         long userId,
@@ -325,6 +439,35 @@ public sealed class MessageRepository(Database db)
         if (deleted)
             throw new InvalidOperationException(
                 "Message has already been deleted.");
+    }
+
+    private static void EnsureMessageCanBeReactedTo(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction transaction,
+        long conversationId,
+        long messageId)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = transaction;
+
+        cmd.CommandText = """
+            SELECT deleted
+            FROM messages
+            WHERE id = $messageId
+              AND conversation_id = $conversationId;
+            """;
+
+        cmd.Parameters.AddWithValue("$messageId", messageId);
+        cmd.Parameters.AddWithValue("$conversationId", conversationId);
+
+        object? result = cmd.ExecuteScalar();
+
+        if (result is null)
+            throw new KeyNotFoundException("Message not found.");
+
+        if (Convert.ToInt64(result) != 0)
+            throw new InvalidOperationException(
+                "Cannot react to a deleted message.");
     }
 
     private static long GetNextSequence(

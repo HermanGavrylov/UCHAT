@@ -70,7 +70,7 @@ public sealed class Database
                 conversation_id INTEGER NOT NULL REFERENCES conversations(id),
                 message_id INTEGER NOT NULL REFERENCES messages(id),
                 change_type TEXT NOT NULL
-                    CHECK (change_type IN ('create', 'edit', 'delete')),
+                    CHECK (change_type IN ('create', 'edit', 'delete', 'reaction')),
                 actor_id INTEGER NOT NULL REFERENCES users(id),
                 text TEXT,
                 created_at INTEGER NOT NULL,
@@ -99,6 +99,19 @@ public sealed class Database
                 created_at
             FROM messages;
 
+            CREATE TABLE IF NOT EXISTS message_reactions (
+                message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                emoji TEXT NOT NULL CHECK (
+                    emoji IN ('👍', '❤️', '😂', '😮', '😢', '🔥')
+                ),
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (message_id, user_id)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_message_reactions_message
+            ON message_reactions(message_id);
+
             CREATE TABLE IF NOT EXISTS files (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 conversation_id INTEGER NOT NULL
@@ -117,5 +130,94 @@ public sealed class Database
             """;
 
         cmd.ExecuteNonQuery();
+
+        MigrateMessageChanges(conn);
+    }
+
+    private static void MigrateMessageChanges(SqliteConnection conn)
+    {
+        using (var check = conn.CreateCommand())
+        {
+            check.CommandText = """
+                SELECT sql
+                FROM sqlite_master
+                WHERE type = 'table'
+                  AND name = 'message_changes';
+                """;
+
+            string? schema = check.ExecuteScalar() as string;
+
+            if (schema is null ||
+                schema.Contains("'reaction'", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        using (var pragma = conn.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA foreign_keys=OFF;";
+            pragma.ExecuteNonQuery();
+        }
+
+        try
+        {
+            using var transaction = conn.BeginTransaction();
+            using var migration = conn.CreateCommand();
+
+            migration.Transaction = transaction;
+            migration.CommandText = """
+                CREATE TABLE message_changes_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    seq INTEGER NOT NULL,
+                    conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+                    message_id INTEGER NOT NULL REFERENCES messages(id),
+                    change_type TEXT NOT NULL
+                        CHECK (change_type IN ('create', 'edit', 'delete', 'reaction')),
+                    actor_id INTEGER NOT NULL REFERENCES users(id),
+                    text TEXT,
+                    created_at INTEGER NOT NULL,
+                    UNIQUE(conversation_id, seq)
+                );
+
+                INSERT INTO message_changes_new (
+                    id,
+                    seq,
+                    conversation_id,
+                    message_id,
+                    change_type,
+                    actor_id,
+                    text,
+                    created_at
+                )
+                SELECT
+                    id,
+                    seq,
+                    conversation_id,
+                    message_id,
+                    change_type,
+                    actor_id,
+                    text,
+                    created_at
+                FROM message_changes;
+
+                DROP TABLE message_changes;
+
+                ALTER TABLE message_changes_new
+                RENAME TO message_changes;
+
+                CREATE INDEX idx_message_changes_history
+                ON message_changes(conversation_id, seq);
+                """;
+
+            migration.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        finally
+        {
+            using var pragma = conn.CreateCommand();
+            pragma.CommandText = "PRAGMA foreign_keys=ON;";
+            pragma.ExecuteNonQuery();
+        }
     }
 }

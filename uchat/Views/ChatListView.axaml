@@ -5,42 +5,251 @@
              x:Class="uchat.Views.ChatListView"
              x:DataType="vm:ChatListViewModel">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="30">
+    <Grid Background="#0B1120" ColumnDefinitions="350,*">
 
-        <TextBlock Text="Your Chats" FontSize="28" FontWeight="Bold" Margin="0,0,0,20"/>
+        <Border Grid.Column="0"
+                Background="#111C2E"
+                BorderBrush="#24334A"
+                BorderThickness="0,0,1,0">
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-            <TextBox Text="{Binding SearchText}" Watermark="Search users...">
-                <TextBox.KeyBindings>
-                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/>
-                </TextBox.KeyBindings>
-            </TextBox>
-            <Button Grid.Column="1" Content="Search" Margin="10,0,0,0"
-                    Command="{Binding SearchCommand}"/>
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*"
+                  Margin="22">
+
+                <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,28">
+                    <Border Width="42"
+                            Height="42"
+                            CornerRadius="12"
+                            Background="#3478F6"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="U"
+                                   FontSize="23"
+                                   FontWeight="Bold"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+
+                    <StackPanel Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Margin="12,0,0,0"
+                                Spacing="2">
+                        <TextBlock Text="UChat"
+                                   FontSize="20"
+                                   FontWeight="Bold"
+                                   Foreground="#F1F5FC"/>
+                        <TextBlock Text="YOUR MESSAGES"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Foreground="#71839F"
+                                   LetterSpacing="1.5"/>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Grid.Row="1" Spacing="5" Margin="0,0,0,18">
+                    <TextBlock Text="Messages"
+                               FontSize="25"
+                               FontWeight="Bold"
+                               Foreground="#F1F5FC"/>
+                    <TextBlock Text="Your conversations in one place"
+                               FontSize="12"
+                               Foreground="#8191AA"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Spacing="9" Margin="0,0,0,18">
+                    <TextBox Text="{Binding SearchText}"
+                             Watermark="Search people..."
+                             MinHeight="42">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter"
+                                        Command="{Binding SearchCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+
+                    <Button Content="Find people"
+                            HorizontalAlignment="Stretch"
+                            Background="#3478F6"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Command="{Binding SearchCommand}"/>
+
+                    <ProgressBar IsIndeterminate="True"
+                                 IsVisible="{Binding IsSearching}"
+                                 Height="3"
+                                 Foreground="#3478F6"/>
+
+                    <TextBlock Text="{Binding SearchStatusMessage}"
+                               Foreground="#F08B8B"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding SearchStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                    <TextBlock Text="No users found"
+                               Foreground="#8191AA"
+                               FontSize="12"
+                               IsVisible="{Binding ShowNoSearchResults}"/>
+
+                    <ListBox ItemsSource="{Binding SearchResults}"
+                             SelectedItem="{Binding SelectedUser}"
+                             MaxHeight="150">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:UserSummary">
+                                <Border Padding="10"
+                                        CornerRadius="8"
+                                        Background="Transparent">
+                                    <Grid ColumnDefinitions="36,*">
+                                        <Border Width="32"
+                                                Height="32"
+                                                CornerRadius="10"
+                                                Background="#203A60">
+                                            <TextBlock Text="U"
+                                                       Foreground="#8CB6FF"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Margin="10,0,0,0">
+                                            <TextBlock Text="{Binding Username}"
+                                                       Foreground="#E8EEF8"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="13"/>
+                                            <TextBlock Text="Start a conversation"
+                                                       Foreground="#8191AA"
+                                                       FontSize="10"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <ProgressBar IsIndeterminate="True"
+                                 IsVisible="{Binding IsOpeningChat}"
+                                 Height="3"
+                                 Foreground="#3478F6"/>
+                </StackPanel>
+
+                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                    <TextBlock Text="RECENT CHATS"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="#71839F"
+                               VerticalAlignment="Center"
+                               LetterSpacing="1.2"/>
+                    <TextBlock Text="{Binding Conversations.Count}"
+                               Grid.Column="1"
+                               Foreground="#71839F"
+                               FontSize="11"/>
+                </Grid>
+
+                <Grid Grid.Row="4">
+                    <ListBox ItemsSource="{Binding Conversations}"
+                             SelectedItem="{Binding SelectedConversation}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="m:ConversationSummary">
+                                <Border Padding="11"
+                                        CornerRadius="10"
+                                        Margin="0,2">
+                                    <Grid ColumnDefinitions="42,*">
+                                        <Border Width="38"
+                                                Height="38"
+                                                CornerRadius="12"
+                                                Background="#203A60">
+                                           <TextBlock Text="{Binding Initial}"
+                                                Foreground="#8CB6FF"
+                                                FontSize="16"
+                                                FontWeight="Bold"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"/>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Margin="11,0,0,0"
+                                                    Spacing="4">
+                                            <TextBlock Text="{Binding Title}"
+                                                       Foreground="#E8EEF8"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="13"/>
+                                            <TextBlock Text="Open conversation"
+                                                       Foreground="#8191AA"
+                                                       FontSize="11"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="8"
+                                IsVisible="{Binding ShowNoConversations}">
+                        <TextBlock Text="No conversations yet"
+                                   Foreground="#DCE6F5"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Search for someone to start chatting."
+                                   Foreground="#8191AA"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"/>
+                    </StackPanel>
+
+                    <ProgressBar IsIndeterminate="True"
+                                 IsVisible="{Binding IsLoading}"
+                                 VerticalAlignment="Top"
+                                 Height="3"
+                                 Foreground="#3478F6"/>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" Background="#0B1120">
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="14"
+                        MaxWidth="360">
+
+                <Border Width="76"
+                        Height="76"
+                        CornerRadius="24"
+                        Background="#172B49"
+                        HorizontalAlignment="Center">
+                    <TextBlock Text="U"
+                               FontSize="42"
+                               FontWeight="Bold"
+                               Foreground="#5D9AFF"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
+                </Border>
+
+                <TextBlock Text="Your space to connect"
+                           FontSize="26"
+                           FontWeight="Bold"
+                           Foreground="#F1F5FC"
+                           HorizontalAlignment="Center"/>
+
+                <TextBlock Text="Select a conversation from the sidebar or find someone new to start messaging."
+                           FontSize="13"
+                           Foreground="#8191AA"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           LineHeight="21"/>
+
+                <Border Background="#14233A"
+                        CornerRadius="10"
+                        Padding="14,9"
+                        HorizontalAlignment="Center">
+                    <TextBlock Text="PRIVATE · SIMPLE · CONNECTED"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="#78A9FF"
+                               LetterSpacing="1"/>
+                </Border>
+            </StackPanel>
         </Grid>
-
-        <ListBox Grid.Row="2" Margin="0,10,0,0" MaxHeight="200"
-                 ItemsSource="{Binding SearchResults}"
-                 SelectedItem="{Binding SelectedUser}">
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="m:UserSummary">
-                    <TextBlock Text="{Binding Username}"/>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-
-        <TextBlock Grid.Row="3" Text="{Binding StatusMessage}" Foreground="#777777" Margin="0,10"/>
-
-        <ListBox Grid.Row="4"
-                 ItemsSource="{Binding Conversations}"
-                 SelectedItem="{Binding SelectedConversation}">
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="m:ConversationSummary">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-
     </Grid>
-
 </UserControl>
