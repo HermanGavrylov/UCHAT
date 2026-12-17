@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using uchat.Models;
@@ -11,6 +12,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
 {
     private readonly IChatService _chatService;
     private readonly Action<ConversationSummary> _onOpenChat;
+    private readonly Action _onNewGroup;
 
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
@@ -20,10 +22,13 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
     public ObservableCollection<UserSummary> SearchResults { get; } = new();
     public ObservableCollection<ConversationSummary> Conversations { get; } = new();
 
-    public ChatListViewModel(IChatService chatService, Action<ConversationSummary> onOpenChat)
+    public ChatListViewModel(IChatService chatService, Action<ConversationSummary> onOpenChat,
+        Action onNewGroup)
     {
         _chatService = chatService;
         _onOpenChat = onOpenChat;
+        _onNewGroup = onNewGroup;
+        _chatService.ConversationAdded += OnConversationAdded;
         _ = LoadConversationsAsync();
     }
 
@@ -37,7 +42,9 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
             Conversations.Clear();
             foreach (ConversationSummary conversation in list)
                 Conversations.Add(conversation);
-            StatusMessage = list.Count == 0 ? "No conversations yet. Search for someone above." : string.Empty;
+            StatusMessage = list.Count == 0
+                ? "No conversations yet. Search for someone above or create a group."
+                : string.Empty;
         }
         catch (Exception ex)
         {
@@ -45,6 +52,19 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
             StatusMessage = "Couldn't load your chats.";
         }
     }
+
+    [RelayCommand]
+    private void NewGroup() => _onNewGroup();
+
+    // Someone added us to a group while this list is open.
+    private void OnConversationAdded(object? sender, ConversationSummary conversation) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (Conversations.Any(c => c.ConversationId == conversation.ConversationId))
+                return;
+            Conversations.Insert(0, conversation);
+            StatusMessage = string.Empty;
+        });
 
     [RelayCommand]
     private async Task Search()
@@ -92,5 +112,12 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
             Debug.WriteLine(ex);
             StatusMessage = "Couldn't open the chat.";
         }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            _chatService.ConversationAdded -= OnConversationAdded;
+        base.Dispose(disposing);
     }
 }

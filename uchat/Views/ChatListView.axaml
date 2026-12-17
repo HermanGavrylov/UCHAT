@@ -7,7 +7,14 @@
 
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="30">
 
-        <TextBlock Text="Your Chats" FontSize="28" FontWeight="Bold" Margin="0,0,0,20"/>
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+            <TextBlock Text="Your Chats" FontSize="28" FontWeight="Bold"/>
+            <Button Grid.Column="1" Content="+ New group"
+                    Command="{Binding NewGroupCommand}"
+                    Background="#2563EB" Foreground="#FFFFFF"
+                    CornerRadius="8" Padding="14,8"
+                    VerticalAlignment="Center"/>
+        </Grid>
 
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
             <TextBox Text="{Binding SearchText}" Watermark="Search users...">
@@ -36,7 +43,13 @@
                  SelectedItem="{Binding SelectedConversation}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="m:ConversationSummary">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Border IsVisible="{Binding IsGroup}" Background="#DBEAFE"
+                                CornerRadius="6" Padding="6,1" VerticalAlignment="Center">
+                            <TextBlock Text="group" FontSize="11" Foreground="#1D4ED8"/>
+                        </Border>
+                    </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>

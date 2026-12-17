@@ -75,16 +75,35 @@ public class MainViewModel : ViewModelBase
         _currentUser = user;
         _chatService ??= _chatServiceFactory(user);
         _reconnectService.Enable();
-        NavigateTo(new ChatListViewModel(_chatService, ShowChatWindow));
+        NavigateTo(new ChatListViewModel(_chatService, ShowChatWindow, ShowCreateGroup));
     }
 
     private void ShowChatWindow(ConversationSummary conversation)
     {
         NavigateTo(new ChatWindowViewModel(
-    _chatService!,
-    conversation,
-    _currentUser!,
-    () => ShowChatList(_currentUser!)));
+            _chatService!,
+            conversation,
+            _currentUser!,
+            () => ShowChatList(_currentUser!),
+            () => ShowAddMembers(conversation)));
+    }
+
+    private void ShowCreateGroup()
+    {
+        NavigateTo(new CreateGroupViewModel(
+            _chatService!,
+            existingGroup: null,
+            onDone: ShowChatWindow,
+            onCancel: () => ShowChatList(_currentUser!)));
+    }
+
+    private void ShowAddMembers(ConversationSummary group)
+    {
+        NavigateTo(new CreateGroupViewModel(
+            _chatService!,
+            existingGroup: group,
+            onDone: ShowChatWindow,
+            onCancel: () => ShowChatWindow(group)));
     }
 
     private void OnConnectionStatusChanged(object? sender, string status) =>

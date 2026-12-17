@@ -8,7 +8,7 @@
           Margin="25"
           Background="#F8FAFC">
 
-        <Grid ColumnDefinitions="Auto,*"
+        <Grid ColumnDefinitions="Auto,*,Auto"
               Margin="0,0,0,20">
 
             <Button Content="← Back"
@@ -18,13 +18,29 @@
                     CornerRadius="8"
                     Padding="14,8"/>
 
-            <TextBlock Grid.Column="1"
-                       Text="{Binding Title}"
-                       FontSize="22"
-                       FontWeight="Bold"
-                       Foreground="#111827"
-                       VerticalAlignment="Center"
-                       Margin="20,0,0,0"/>
+            <StackPanel Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Margin="20,0,0,0">
+                <TextBlock Text="{Binding Title}"
+                           FontSize="22"
+                           FontWeight="Bold"
+                           Foreground="#111827"/>
+                <TextBlock Text="{Binding MembersText}"
+                           IsVisible="{Binding IsGroup}"
+                           FontSize="12"
+                           Foreground="#6B7280"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+
+            <Button Grid.Column="2"
+                    Content="+ Add people"
+                    IsVisible="{Binding IsGroup}"
+                    Command="{Binding AddMembersCommand}"
+                    Background="#E5E7EB"
+                    Foreground="#111827"
+                    CornerRadius="8"
+                    Padding="14,8"
+                    VerticalAlignment="Center"/>
         </Grid>
 
         <Border Grid.Row="1"

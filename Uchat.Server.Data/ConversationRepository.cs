@@ -56,6 +56,10 @@ public sealed class ConversationRepository(Database db)
                     SELECT COUNT(*) FROM conversation_members
                     WHERE conversation_id = c.id
                 ) = 2
+                AND NOT EXISTS (
+                    SELECT 1 FROM group_conversations g
+                    WHERE g.conversation_id = c.id
+                )
                 LIMIT 1;
                 """;
 
@@ -120,7 +124,8 @@ public sealed class ConversationRepository(Database db)
         cmd.CommandText = """
             SELECT
                 c.id,
-                other.username
+                other.username,
+                0 AS is_group
             FROM conversations c
             INNER JOIN conversation_members mine
                 ON mine.conversation_id = c.id
@@ -135,7 +140,23 @@ public sealed class ConversationRepository(Database db)
                 FROM conversation_members cm
                 WHERE cm.conversation_id = c.id
             ) = 2
-            ORDER BY c.id DESC;
+            AND NOT EXISTS (
+                SELECT 1 FROM group_conversations g
+                WHERE g.conversation_id = c.id
+            )
+
+            UNION ALL
+
+            SELECT
+                g.conversation_id,
+                g.title,
+                1 AS is_group
+            FROM group_conversations g
+            INNER JOIN conversation_members mine
+                ON mine.conversation_id = g.conversation_id
+                AND mine.user_id = $userId
+
+            ORDER BY 1 DESC;
             """;
 
         cmd.Parameters.AddWithValue("$userId", userId);
@@ -148,7 +169,8 @@ public sealed class ConversationRepository(Database db)
         {
             conversations.Add(new ConversationSummaryDto(
                 reader.GetInt64(0),
-                reader.GetString(1)));
+                reader.GetString(1),
+                reader.GetInt64(2) == 1));
         }
 
         return conversations;
@@ -157,4 +179,5 @@ public sealed class ConversationRepository(Database db)
 
 public sealed record ConversationSummaryDto(
     long ConversationId,
-    string Title);
+    string Title,
+    bool IsGroup = false);

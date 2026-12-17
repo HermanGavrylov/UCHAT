@@ -54,6 +54,9 @@ public sealed class ChatMessageItem : INotifyPropertyChanged
         Time = message.CreatedAt.ToLocalTime().ToString("HH:mm");
     }
 
+    /// <summary>Group chats learn member names after the messages arrive.</summary>
+    public void UpdateSenderName(string senderName) => SenderName = senderName;
+
     public void ApplyEdit(long sequence, string newText)
     {
         if (sequence <= Seq || IsDeleted) return;

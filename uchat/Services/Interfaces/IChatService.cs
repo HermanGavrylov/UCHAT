@@ -1,4 +1,3 @@
-
 using uchat.Models;
 
 namespace uchat.Services;
@@ -7,6 +6,8 @@ public interface IChatService
 {
     event EventHandler<ChatMessage>? MessageReceived;
     event EventHandler<ChatChange>? MessageChanged;
+    event EventHandler<ConversationSummary>? ConversationAdded;
+    event EventHandler<GroupMembers>? GroupMembersChanged;
 
     Task<IReadOnlyList<UserSummary>> SearchUsersAsync(string query);
     Task<IReadOnlyList<ConversationSummary>> ListConversationsAsync();
@@ -18,4 +19,8 @@ public interface IChatService
 
     Task<ChatChange> EditMessageAsync(long conversationId, long messageId, string text);
     Task<ChatChange> DeleteMessageAsync(long conversationId, long messageId);
+
+    Task<ConversationSummary> CreateGroupAsync(string title, IReadOnlyList<long> memberIds);
+    Task<GroupMembers> AddGroupMembersAsync(long conversationId, IReadOnlyList<long> userIds);
+    Task<GroupMembers> ListMembersAsync(long conversationId);
 }

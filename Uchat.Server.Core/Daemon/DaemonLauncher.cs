@@ -15,7 +15,7 @@ using Uchat.Server.Data;
 
 namespace Uchat.Server.Core.Daemon;
 
-public static class DaemonLauncher
+public static partial class DaemonLauncher
 {
     private const string DaemonEnvVar = "UCHAT_DAEMON";
 
@@ -174,6 +174,7 @@ public static class DaemonLauncher
         _conversations = new ConversationRepository(db);
         _messages = new MessageRepository(db);
         _files = new FileRepository(db);
+        _groups = new GroupRepository(db);
         _fileStorage = new FileStorage("uploads");
 
         listener.Start();
@@ -391,6 +392,15 @@ public static class DaemonLauncher
 
             case "download_file":
                 return HandleDownloadFileAsync(conn, env);
+
+            case "create_group":
+                return HandleCreateGroupAsync(conn, env);
+
+            case "add_group_members":
+                return HandleAddGroupMembersAsync(conn, env);
+
+            case "list_members":
+                return HandleListMembersAsync(conn, env);
 
             case "get_history":
             case "history":

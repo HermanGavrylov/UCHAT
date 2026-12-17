@@ -14,33 +14,83 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     private readonly ConversationSummary _conversation;
     private readonly AuthenticatedUser _me;
     private readonly Action _onBack;
+    private readonly Action _onAddMembers;
     private readonly HashSet<long> _seenSeqs = new();
+    private readonly Dictionary<long, string> _memberNames = new();
     private long _lastSeq;
 
     [ObservableProperty] private string _draft = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private string _membersText = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEditing))]
     private ChatMessageItem? _editingMessage;
 
     public ChatWindowViewModel(IChatService chatService, ConversationSummary conversation,
-        AuthenticatedUser me, Action onBack)
+        AuthenticatedUser me, Action onBack, Action onAddMembers)
     {
         _chatService = chatService;
         _conversation = conversation;
         _me = me;
         _onBack = onBack;
+        _onAddMembers = onAddMembers;
         _chatService.MessageReceived += OnMessageReceived;
         _chatService.MessageChanged += OnMessageChanged;
-        _ = LoadHistoryAsync();
+        _chatService.GroupMembersChanged += OnGroupMembersChanged;
+        _ = RefreshAsync();
     }
 
     public string Title => _conversation.Title;
+    public bool IsGroup => _conversation.IsGroup;
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();
     public bool IsEditing => EditingMessage is not null;
 
-    public Task RefreshAsync() => LoadHistoryAsync();
+    public async Task RefreshAsync()
+    {
+        if (IsGroup)
+            await LoadMembersAsync();
+        await LoadHistoryAsync();
+    }
+
+    private async Task LoadMembersAsync()
+    {
+        try
+        {
+            ApplyMembers(await _chatService.ListMembersAsync(_conversation.ConversationId));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private void ApplyMembers(GroupMembers members)
+    {
+        _memberNames.Clear();
+        foreach (UserSummary member in members.Members)
+            _memberNames[member.UserId] = member.Username;
+
+        MembersText = $"{members.Members.Count} members: " +
+            string.Join(", ", members.Members.Select(m => m.UserId == _me.UserId ? "you" : m.Username));
+
+        foreach (ChatMessageItem item in Messages)
+            item.UpdateSenderName(SenderNameFor(item.SenderId));
+    }
+
+    private string SenderNameFor(long senderId)
+    {
+        if (senderId == _me.UserId) return "You";
+        if (!IsGroup) return _conversation.Title;
+        return _memberNames.TryGetValue(senderId, out string? name) ? name : $"User {senderId}";
+    }
+
+    // A message from someone we don't know yet means the member list is stale.
+    private void LoadMembersIfUnknown(long senderId)
+    {
+        if (IsGroup && senderId != _me.UserId && !_memberNames.ContainsKey(senderId))
+            _ = LoadMembersAsync();
+    }
 
     private async Task LoadHistoryAsync()
     {
@@ -114,6 +164,15 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     [RelayCommand]
     private void Back() => _onBack();
 
+    [RelayCommand]
+    private void AddMembers() => _onAddMembers();
+
+    private void OnGroupMembersChanged(object? sender, GroupMembers members)
+    {
+        if (members.ConversationId == _conversation.ConversationId)
+            Dispatcher.UIThread.Post(() => ApplyMembers(members));
+    }
+
     private void OnMessageReceived(object? sender, ChatMessage message)
     {
         if (message.ConversationId == _conversation.ConversationId)
@@ -130,9 +189,9 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     {
         if (!_seenSeqs.Add(message.Seq)) return;
         _lastSeq = Math.Max(_lastSeq, message.Seq);
-        string senderName = message.SenderId == _me.UserId ? "You" : _conversation.Title;
-        Messages.Add(new ChatMessageItem(message with { SenderName = senderName },
+        Messages.Add(new ChatMessageItem(message with { SenderName = SenderNameFor(message.SenderId) },
             _me.UserId, StartEdit, Delete));
+        LoadMembersIfUnknown(message.SenderId);
     }
 
     private void ApplyChange(ChatChange change)
@@ -147,10 +206,10 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
             case "create":
                 {
                     if (existing is not null || change.Text is null) return;
-                    string senderName = change.ActorId == _me.UserId ? "You" : _conversation.Title;
                     var message = new ChatMessage(change.Seq, change.MessageId, change.ConversationId,
-                        change.ActorId, senderName, change.Text, change.CreatedAt);
+                        change.ActorId, SenderNameFor(change.ActorId), change.Text, change.CreatedAt);
                     Messages.Add(new ChatMessageItem(message, _me.UserId, StartEdit, Delete));
+                    LoadMembersIfUnknown(change.ActorId);
                     break;
                 }
             case "edit":
@@ -169,6 +228,7 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         {
             _chatService.MessageReceived -= OnMessageReceived;
             _chatService.MessageChanged -= OnMessageChanged;
+            _chatService.GroupMembersChanged -= OnGroupMembersChanged;
         }
         base.Dispose(disposing);
     }
