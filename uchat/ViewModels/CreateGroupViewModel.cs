@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using uchat.Models;
@@ -98,7 +99,13 @@ public partial class CreateGroupViewModel : ViewModelBase
         if (SelectedMembers.All(m => m.UserId != value.UserId))
             SelectedMembers.Add(value);
 
-        SelectedSearchResult = null;
+        Dispatcher.UIThread.Post(() =>
+        {
+            SelectedSearchResult = null;
+            SearchResults.Clear();
+            SearchText = string.Empty;
+            StatusMessage = string.Empty;
+        });
     }
 
     [RelayCommand]
