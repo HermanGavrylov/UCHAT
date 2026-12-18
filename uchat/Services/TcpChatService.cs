@@ -22,6 +22,8 @@ public sealed class TcpChatService : IChatService, IDisposable
 
     public event EventHandler<ChatMessage>? MessageReceived;
     public event EventHandler<ChatChange>? MessageChanged;
+    public event EventHandler<ConversationSummary>? ConversationAdded;
+    public event EventHandler<GroupMembers>? GroupMembersChanged;
 
     public async Task<IReadOnlyList<UserSummary>> SearchUsersAsync(string query)
     {
@@ -117,6 +119,40 @@ public sealed class TcpChatService : IChatService, IDisposable
         return body.Deserialize<ChangeDto>(Json)!.ToModel();
     }
 
+    public async Task<ConversationSummary> CreateGroupAsync(
+        string title,
+        IReadOnlyList<long> memberIds)
+    {
+        JsonElement body = await RequestAsync(
+            "create_group",
+            new { title, memberIds });
+
+        return body.Deserialize<ConversationSummary>(Json)!;
+    }
+
+    public async Task<GroupMembers> AddGroupMembersAsync(
+        long conversationId,
+        IReadOnlyList<long> userIds)
+    {
+        JsonElement body = await RequestAsync(
+            "add_group_members",
+            new { conversationId, userIds });
+
+        return ReadMembers(body);
+    }
+
+    public async Task<GroupMembers> ListMembersAsync(long conversationId)
+    {
+        JsonElement body = await RequestAsync(
+            "list_members",
+            new { conversationId });
+
+        return ReadMembers(body);
+    }
+
+    private static GroupMembers ReadMembers(JsonElement body) => new(
+        body.GetProperty("conversationId").GetInt64(),
+        body.GetProperty("members").Deserialize<List<UserSummary>>(Json)!);
 
     private async Task<JsonElement> RequestAsync(
         string type,
@@ -159,6 +195,19 @@ public sealed class TcpChatService : IChatService, IDisposable
                         MessageChanged?.Invoke(this, change);
                         break;
                     }
+
+                case "conversation_added":
+                    {
+                        ConversationSummary conversation =
+                            body.Deserialize<ConversationSummary>(Json)!;
+
+                        ConversationAdded?.Invoke(this, conversation);
+                        break;
+                    }
+
+                case "group_members_changed":
+                    GroupMembersChanged?.Invoke(this, ReadMembers(body));
+                    break;
             }
         }
         catch (Exception ex) when (
@@ -175,6 +224,8 @@ public sealed class TcpChatService : IChatService, IDisposable
         _connection.PushReceived -= OnPushReceived;
         MessageReceived = null;
         MessageChanged = null;
+        ConversationAdded = null;
+        GroupMembersChanged = null;
     }
 
     private sealed record MessageDto(

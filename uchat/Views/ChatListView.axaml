@@ -65,12 +65,20 @@
                         </TextBox.KeyBindings>
                     </TextBox>
 
-                    <Button Content="Find people"
-                            HorizontalAlignment="Stretch"
-                            Background="#3478F6"
-                            Foreground="White"
-                            BorderThickness="0"
-                            Command="{Binding SearchCommand}"/>
+                    <Grid ColumnDefinitions="*,8,*">
+                        <Button Content="Find people"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Background="#3478F6"
+                                Foreground="White"
+                                BorderThickness="0"
+                                Command="{Binding SearchCommand}"/>
+                        <Button Grid.Column="2"
+                                Content="+ New group"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Command="{Binding NewGroupCommand}"/>
+                    </Grid>
 
                     <ProgressBar IsIndeterminate="True"
                                  IsVisible="{Binding IsSearching}"
@@ -168,10 +176,21 @@
                                                     VerticalAlignment="Center"
                                                     Margin="11,0,0,0"
                                                     Spacing="4">
-                                            <TextBlock Text="{Binding Title}"
-                                                       Foreground="#E8EEF8"
-                                                       FontWeight="SemiBold"
-                                                       FontSize="13"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="{Binding Title}"
+                                                           Foreground="#E8EEF8"
+                                                           FontWeight="SemiBold"
+                                                           FontSize="13"/>
+                                                <Border IsVisible="{Binding IsGroup}"
+                                                        Background="#203A60"
+                                                        CornerRadius="6"
+                                                        Padding="6,1"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="group"
+                                                               FontSize="10"
+                                                               Foreground="#8CB6FF"/>
+                                                </Border>
+                                            </StackPanel>
                                             <TextBlock Text="Open conversation"
                                                        Foreground="#8191AA"
                                                        FontSize="11"/>
@@ -191,12 +210,19 @@
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center"/>
-                        <TextBlock Text="Search for someone to start chatting."
+                        <TextBlock Text="Search for someone or create a group to start chatting."
                                    Foreground="#8191AA"
                                    FontSize="11"
                                    TextWrapping="Wrap"
                                    TextAlignment="Center"/>
                     </StackPanel>
+
+                    <TextBlock Text="{Binding ChatStatusMessage}"
+                               IsVisible="{Binding ChatStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Foreground="#F08B8B"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Bottom"/>
 
                     <ProgressBar IsIndeterminate="True"
                                  IsVisible="{Binding IsLoading}"

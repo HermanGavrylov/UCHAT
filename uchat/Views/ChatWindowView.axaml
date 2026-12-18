@@ -1,11 +1,111 @@
-
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:uchat.ViewModels"
+             xmlns:models="using:uchat.Models"
              x:Class="uchat.Views.ChatWindowView"
              x:DataType="vm:ChatWindowViewModel">
 
-    <Grid Background="#0B1120" RowDefinitions="Auto,*,Auto,Auto,Auto">
+    <UserControl.Resources>
+        <!-- The part of a bubble that is the same for your messages and theirs -->
+        <DataTemplate x:Key="MessageBody" x:DataType="vm:ChatMessageItem">
+            <StackPanel Spacing="5">
+                <SelectableTextBlock Text="{Binding Text}"
+                                     IsVisible="{Binding IsPlainText}"
+                                     Foreground="#F1F5FC"
+                                     FontSize="{Binding TextSize}"
+                                     TextWrapping="Wrap"/>
+
+                <Panel IsVisible="{Binding IsImage}">
+                    <Button IsVisible="{Binding HasImage}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="0"
+                            Cursor="Hand"
+                            ToolTip.Tip="Click to open"
+                            Command="{Binding $parent[ItemsControl].DataContext.OpenPictureCommand}"
+                            CommandParameter="{Binding}">
+                        <Image Source="{Binding Image}"
+                               MaxWidth="300"
+                               MaxHeight="300"
+                               Stretch="Uniform"/>
+                    </Button>
+                    <TextBlock Text="{Binding ImageStatus}"
+                               IsVisible="{Binding !HasImage}"
+                               Foreground="#A9B8CF"
+                               FontStyle="Italic"
+                               FontSize="13"/>
+                </Panel>
+
+                <Border IsVisible="{Binding IsSticker}"
+                        Background="{Binding Sticker.Brush}"
+                        CornerRadius="20"
+                        Width="140"
+                        Padding="10,12">
+                    <StackPanel Spacing="4" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Sticker.Emoji}"
+                                   FontSize="56"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding Sticker.Caption}"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   Foreground="#1F2937"
+                                   HorizontalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+
+                <Border IsVisible="{Binding IsFile}"
+                        Background="#0E1829"
+                        BorderBrush="#2B3C56"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="10,8"
+                        MinWidth="240">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <TextBlock Text="📄"
+                                   FontSize="28"
+                                   VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1"
+                                    Margin="10,0"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="{Binding FileName}"
+                                       FontWeight="SemiBold"
+                                       Foreground="#F1F5FC"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding FileStatus}"
+                                       FontSize="12"
+                                       Foreground="#8191AA"/>
+                        </StackPanel>
+                        <Button Grid.Column="2"
+                                Content="Save"
+                                Background="#3478F6"
+                                Foreground="#FFFFFF"
+                                BorderThickness="0"
+                                Padding="12,4"
+                                VerticalAlignment="Center"
+                                IsEnabled="{Binding CanSaveFile}"
+                                Command="{Binding $parent[ItemsControl].DataContext.SaveFileCommand}"
+                                CommandParameter="{Binding}"/>
+                    </Grid>
+                </Border>
+
+                <TextBlock Text="{Binding Text}"
+                           IsVisible="{Binding IsDeleted}"
+                           Foreground="#A9B8CF"
+                           FontStyle="Italic"
+                           FontSize="13"
+                           TextWrapping="Wrap"/>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding CloseViewerCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Panel>
+    <Grid Background="#0B1120" RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
 
         <Border Grid.Row="0"
                 Background="#111C2E"
@@ -13,7 +113,7 @@
                 BorderThickness="0,0,0,1"
                 Padding="22,15">
 
-            <Grid ColumnDefinitions="Auto,Auto,*">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
                 <Button Content="←"
                         Width="40"
                         Height="40"
@@ -44,14 +144,46 @@
                                FontSize="16"
                                FontWeight="Bold"
                                Foreground="#F1F5FC"/>
-                    <TextBlock Text="Conversation"
+                    <TextBlock Text="{Binding Subtitle}"
                                FontSize="11"
-                               Foreground="#8191AA"/>
+                               Foreground="#8191AA"
+                               TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
+
+                <Button Grid.Column="3"
+                        Content="🔍"
+                        ToolTip.Tip="Search messages"
+                        Command="{Binding ToggleSearchCommand}"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"/>
+
+                <Button Grid.Column="4"
+                        Content="+ Add people"
+                        IsVisible="{Binding IsGroup}"
+                        Command="{Binding AddMembersCommand}"
+                        VerticalAlignment="Center"/>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Margin="24,18">
+        <Grid Grid.Row="1"
+              IsVisible="{Binding IsSearchOpen}"
+              ColumnDefinitions="*,Auto"
+              Margin="24,14,24,0">
+            <TextBox x:Name="SearchBox"
+                     Text="{Binding SearchQuery}"
+                     Watermark="Search in this chat...">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Escape" Command="{Binding ToggleSearchCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+            <TextBlock Grid.Column="1"
+                       Text="{Binding SearchSummary}"
+                       Foreground="#8191AA"
+                       Margin="10,0,0,0"
+                       VerticalAlignment="Center"/>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="24,18">
             <Border Background="#0E1829"
                     BorderBrush="#1D2B40"
                     BorderThickness="1"
@@ -60,14 +192,13 @@
 
                 <Grid>
                     <ScrollViewer x:Name="MessagesScroll"
-                                  VerticalScrollBarVisibility="Auto"
-                                  IsVisible="{Binding !IsEmpty}">
+                                  VerticalScrollBarVisibility="Auto">
 
                         <ItemsControl ItemsSource="{Binding Messages}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ChatMessageItem">
 
-                                    <Grid Margin="0,5">
+                                    <Grid Margin="0,5" IsVisible="{Binding IsShown}">
 
                                         <Border IsVisible="{Binding IsMine}"
                                                 PointerPressed="MessageBorder_PointerPressed"
@@ -82,7 +213,7 @@
                                                 <ContextMenu>
                                                     <MenuItem Header="Edit message"
                                                               Command="{Binding EditCommand}"
-                                                              IsEnabled="{Binding CanChange}"/>
+                                                              IsEnabled="{Binding CanEdit}"/>
                                                     <MenuItem Header="Delete message"
                                                               Command="{Binding DeleteCommand}"
                                                               IsEnabled="{Binding CanChange}"/>
@@ -90,65 +221,47 @@
                                             </Border.ContextMenu>
 
                                             <StackPanel Spacing="7">
-
                                                 <TextBlock Text="{Binding SenderName}"
                                                            FontSize="11"
                                                            FontWeight="Bold"
                                                            Foreground="#C7DCFF"/>
 
-                                                <DockPanel LastChildFill="True">
-                                                    <TextBlock DockPanel.Dock="Right"
-                                                               Text="{Binding Time}"
+                                                <ContentControl Content="{Binding}"
+                                                                ContentTemplate="{StaticResource MessageBody}"/>
+
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="6"
+                                                            HorizontalAlignment="Right">
+                                                    <TextBlock Text="edited"
+                                                               IsVisible="{Binding IsEdited}"
                                                                FontSize="10"
-                                                               Foreground="#C7DCFF"
-                                                               VerticalAlignment="Bottom"
-                                                               Margin="10,0,0,0"/>
-
-                                                    <TextBlock Text="{Binding Text}"
-                                                               IsVisible="{Binding !IsDeleted}"
-                                                               FontSize="14"
-                                                               Foreground="White"
-                                                               TextWrapping="Wrap"/>
-
-                                                    <TextBlock Text="{Binding Text}"
-                                                               IsVisible="{Binding IsDeleted}"
-                                                               FontSize="13"
-                                                               FontStyle="Italic"
-                                                               Foreground="#C4D4ED"
-                                                               TextWrapping="Wrap"/>
-                                                </DockPanel>
-
-                                                <TextBlock Text="edited"
-                                                           IsVisible="{Binding IsEdited}"
-                                                           FontSize="10"
-                                                           Foreground="#C7DCFF"
-                                                           HorizontalAlignment="Right"/>
+                                                               Foreground="#C7DCFF"/>
+                                                    <TextBlock Text="{Binding Time}"
+                                                               FontSize="10"
+                                                               Foreground="#C7DCFF"/>
+                                                </StackPanel>
 
                                                 <ItemsControl ItemsSource="{Binding Reactions}"
                                                               IsVisible="{Binding HasReactions}">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal"
-                                                                        Spacing="5"/>
+                                                            <StackPanel Orientation="Horizontal" Spacing="5"/>
                                                         </ItemsPanelTemplate>
                                                     </ItemsControl.ItemsPanel>
-
                                                     <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
+                                                        <DataTemplate x:DataType="vm:ReactionSummary">
                                                             <Border Background="#193D75"
                                                                     BorderBrush="#3478F6"
                                                                     BorderThickness="1"
                                                                     CornerRadius="10"
                                                                     Padding="7,3">
-                                                                <StackPanel Orientation="Horizontal"
-                                                                            Spacing="4">
-                                                                    <TextBlock Text="{Binding Emoji}"
-                                                                               FontSize="13"/>
-                                                                   <TextBlock Text="{Binding Count}"
-           IsVisible="{Binding ShowCount}"
-           FontSize="11"
-           Foreground="White"
-           VerticalAlignment="Center"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                                    <TextBlock Text="{Binding Emoji}" FontSize="13"/>
+                                                                    <TextBlock Text="{Binding Count}"
+                                                                               IsVisible="{Binding ShowCount}"
+                                                                               FontSize="11"
+                                                                               Foreground="White"
+                                                                               VerticalAlignment="Center"/>
                                                                 </StackPanel>
                                                             </Border>
                                                         </DataTemplate>
@@ -158,7 +271,6 @@
                                                 <StackPanel Orientation="Horizontal"
                                                             HorizontalAlignment="Left"
                                                             Spacing="10">
-
                                                     <Button Content="☺"
                                                             FontSize="19"
                                                             Width="32"
@@ -167,15 +279,14 @@
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             Foreground="#A9CBFF"
+                                                            IsVisible="{Binding !IsDeleted}"
+                                                            ToolTip.Tip="React"
                                                             VerticalContentAlignment="Center"
                                                             HorizontalContentAlignment="Center">
                                                         <Button.Flyout>
                                                             <Flyout>
-                                                                <Border Background="#19283D"
-                                                                        CornerRadius="10"
-                                                                        Padding="8">
-                                                                    <StackPanel Orientation="Horizontal"
-                                                                                Spacing="5">
+                                                                <Border Background="#19283D" CornerRadius="10" Padding="8">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="5">
                                                                         <Button Content="👍" Command="{Binding ReactCommand}" CommandParameter="👍" Padding="5"/>
                                                                         <Button Content="❤️" Command="{Binding ReactCommand}" CommandParameter="❤️" Padding="5"/>
                                                                         <Button Content="😂" Command="{Binding ReactCommand}" CommandParameter="😂" Padding="5"/>
@@ -190,7 +301,7 @@
 
                                                     <Button Content="Edit"
                                                             Command="{Binding EditCommand}"
-                                                            IsVisible="{Binding CanChange}"
+                                                            IsVisible="{Binding CanEdit}"
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             Padding="2"
@@ -206,7 +317,6 @@
                                                             Foreground="#FF8494"
                                                             FontSize="11"/>
                                                 </StackPanel>
-
                                             </StackPanel>
                                         </Border>
 
@@ -220,65 +330,47 @@
                                                 MinWidth="90">
 
                                             <StackPanel Spacing="7">
-
                                                 <TextBlock Text="{Binding SenderName}"
                                                            FontSize="11"
                                                            FontWeight="Bold"
                                                            Foreground="#83B4FF"/>
 
-                                                <DockPanel LastChildFill="True">
-                                                    <TextBlock DockPanel.Dock="Right"
-                                                               Text="{Binding Time}"
+                                                <ContentControl Content="{Binding}"
+                                                                ContentTemplate="{StaticResource MessageBody}"/>
+
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="6"
+                                                            HorizontalAlignment="Right">
+                                                    <TextBlock Text="edited"
+                                                               IsVisible="{Binding IsEdited}"
                                                                FontSize="10"
-                                                               Foreground="#8191AA"
-                                                               VerticalAlignment="Bottom"
-                                                               Margin="10,0,0,0"/>
-
-                                                    <TextBlock Text="{Binding Text}"
-                                                               IsVisible="{Binding !IsDeleted}"
-                                                               FontSize="14"
-                                                               Foreground="#E8EEF8"
-                                                               TextWrapping="Wrap"/>
-
-                                                    <TextBlock Text="{Binding Text}"
-                                                               IsVisible="{Binding IsDeleted}"
-                                                               FontSize="13"
-                                                               FontStyle="Italic"
-                                                               Foreground="#8191AA"
-                                                               TextWrapping="Wrap"/>
-                                                </DockPanel>
-
-                                                <TextBlock Text="edited"
-                                                           IsVisible="{Binding IsEdited}"
-                                                           FontSize="10"
-                                                           Foreground="#8191AA"
-                                                           HorizontalAlignment="Right"/>
+                                                               Foreground="#8191AA"/>
+                                                    <TextBlock Text="{Binding Time}"
+                                                               FontSize="10"
+                                                               Foreground="#8191AA"/>
+                                                </StackPanel>
 
                                                 <ItemsControl ItemsSource="{Binding Reactions}"
                                                               IsVisible="{Binding HasReactions}">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal"
-                                                                        Spacing="5"/>
+                                                            <StackPanel Orientation="Horizontal" Spacing="5"/>
                                                         </ItemsPanelTemplate>
                                                     </ItemsControl.ItemsPanel>
-
                                                     <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
+                                                        <DataTemplate x:DataType="vm:ReactionSummary">
                                                             <Border Background="#243B60"
                                                                     BorderBrush="#3478F6"
                                                                     BorderThickness="1"
                                                                     CornerRadius="10"
                                                                     Padding="7,3">
-                                                                <StackPanel Orientation="Horizontal"
-                                                                            Spacing="4">
-                                                                    <TextBlock Text="{Binding Emoji}"
-                                                                               FontSize="13"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                                    <TextBlock Text="{Binding Emoji}" FontSize="13"/>
                                                                     <TextBlock Text="{Binding Count}"
-           IsVisible="{Binding ShowCount}"
-           FontSize="11"
-           Foreground="White"
-           VerticalAlignment="Center"/>
+                                                                               IsVisible="{Binding ShowCount}"
+                                                                               FontSize="11"
+                                                                               Foreground="White"
+                                                                               VerticalAlignment="Center"/>
                                                                 </StackPanel>
                                                             </Border>
                                                         </DataTemplate>
@@ -286,8 +378,8 @@
                                                 </ItemsControl>
 
                                                 <StackPanel Orientation="Horizontal"
-                                                            HorizontalAlignment="Left">
-
+                                                            HorizontalAlignment="Left"
+                                                            Spacing="10">
                                                     <Button Content="☺"
                                                             FontSize="19"
                                                             Width="32"
@@ -296,15 +388,14 @@
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             Foreground="#A9CBFF"
+                                                            IsVisible="{Binding !IsDeleted}"
+                                                            ToolTip.Tip="React"
                                                             VerticalContentAlignment="Center"
                                                             HorizontalContentAlignment="Center">
                                                         <Button.Flyout>
                                                             <Flyout>
-                                                                <Border Background="#19283D"
-                                                                        CornerRadius="10"
-                                                                        Padding="8">
-                                                                    <StackPanel Orientation="Horizontal"
-                                                                                Spacing="5">
+                                                                <Border Background="#19283D" CornerRadius="10" Padding="8">
+                                                                    <StackPanel Orientation="Horizontal" Spacing="5">
                                                                         <Button Content="👍" Command="{Binding ReactCommand}" CommandParameter="👍" Padding="5"/>
                                                                         <Button Content="❤️" Command="{Binding ReactCommand}" CommandParameter="❤️" Padding="5"/>
                                                                         <Button Content="😂" Command="{Binding ReactCommand}" CommandParameter="😂" Padding="5"/>
@@ -318,7 +409,6 @@
                                                     </Button>
 
                                                 </StackPanel>
-
                                             </StackPanel>
                                         </Border>
 
@@ -344,7 +434,7 @@
                     <StackPanel HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 Spacing="10"
-                                IsVisible="{Binding ShowEmptyState}">
+                                IsVisible="{Binding IsEmpty}">
                         <TextBlock Text="💬"
                                    FontSize="38"
                                    HorizontalAlignment="Center"/>
@@ -353,18 +443,17 @@
                                    FontWeight="SemiBold"
                                    Foreground="#F1F5FC"
                                    HorizontalAlignment="Center"/>
-                        <TextBlock Text="Send a message to start the conversation."
+                        <TextBlock Text="Say hi, send a sticker or share a picture."
                                    FontSize="12"
                                    Foreground="#8191AA"
                                    HorizontalAlignment="Center"
                                    TextWrapping="Wrap"/>
                     </StackPanel>
-
                 </Grid>
             </Border>
         </Grid>
 
-        <Border Grid.Row="2"
+        <Border Grid.Row="3"
                 Margin="24,0"
                 Background="#351D2B"
                 BorderBrush="#713449"
@@ -378,7 +467,7 @@
                        TextWrapping="Wrap"/>
         </Border>
 
-        <Border Grid.Row="3"
+        <Border Grid.Row="4"
                 IsVisible="{Binding IsEditing}"
                 Background="#172B49"
                 BorderBrush="#2C5792"
@@ -387,7 +476,7 @@
                 Padding="12,8"
                 Margin="24,10,24,0">
             <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Editing message"
+                <TextBlock Text="Editing message. Enter saves, Esc cancels."
                            Foreground="#A9CBFF"
                            FontSize="12"
                            VerticalAlignment="Center"/>
@@ -399,16 +488,170 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="4"
+        <Border Grid.Row="5"
+                IsVisible="{Binding IsEmojiPanelOpen}"
+                Background="#111C2E"
+                BorderBrush="#24334A"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="8"
+                Margin="24,10,24,0">
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Content="🕘"
+                            ToolTip.Tip="Recent"
+                            FontSize="18"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="6,2"
+                            Focusable="False"
+                            Command="{Binding SelectEmojiTabCommand}"
+                            CommandParameter="Recent"/>
+                    <ItemsControl ItemsSource="{Binding EmojiCategories}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="2"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:EmojiCategory">
+                                <Button Content="{Binding Icon}"
+                                        ToolTip.Tip="{Binding Name}"
+                                        FontSize="18"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Padding="6,2"
+                                        Focusable="False"
+                                        Command="{Binding $parent[ItemsControl].DataContext.SelectEmojiTabCommand}"
+                                        CommandParameter="{Binding Name}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Stickers"
+                            FontSize="12"
+                            Padding="10,4"
+                            Margin="6,0,0,0"
+                            VerticalAlignment="Center"
+                            Focusable="False"
+                            Command="{Binding SelectEmojiTabCommand}"
+                            CommandParameter="Stickers"/>
+                </StackPanel>
+
+                <TextBlock Text="{Binding SelectedEmojiTab}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="#8191AA"/>
+
+                <ScrollViewer MaxHeight="170"
+                              IsVisible="{Binding IsEmojiTab}">
+                    <Panel>
+                        <TextBlock Text="Emoji you use will show up here."
+                                   IsVisible="{Binding IsRecentEmpty}"
+                                   Foreground="#8191AA"
+                                   FontStyle="Italic"/>
+                        <ItemsControl ItemsSource="{Binding ShownEmojis}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Button Content="{Binding}"
+                                            FontSize="22"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="6,2"
+                                            Focusable="False"
+                                            Command="{Binding $parent[ItemsControl].DataContext.InsertEmojiCommand}"
+                                            CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Panel>
+                </ScrollViewer>
+
+                <ScrollViewer MaxHeight="220"
+                              IsVisible="{Binding IsStickerTab}">
+                    <ItemsControl ItemsSource="{Binding Stickers}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="models:Sticker">
+                                <Button Background="{Binding Brush}"
+                                        BorderThickness="0"
+                                        CornerRadius="14"
+                                        Width="96"
+                                        Margin="3"
+                                        Padding="4,6"
+                                        ToolTip.Tip="Send sticker"
+                                        Focusable="False"
+                                        Command="{Binding $parent[ItemsControl].DataContext.SendStickerCommand}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Emoji}"
+                                                   FontSize="32"
+                                                   HorizontalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Caption}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#1F2937"
+                                                   HorizontalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="6"
                 Background="#111C2E"
                 BorderBrush="#24334A"
                 BorderThickness="0,1,0,0"
+                Margin="0,10,0,0"
                 Padding="22,16">
 
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBox Text="{Binding Draft}"
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                <Button Content="😀"
+                        ToolTip.Tip="Emoji and stickers"
+                        FontSize="17"
+                        Padding="10,8"
+                        VerticalAlignment="Center"
+                        Focusable="False"
+                        Command="{Binding ToggleEmojiPanelCommand}"/>
+
+                <Button Grid.Column="1"
+                        Content="📷"
+                        ToolTip.Tip="Send a picture"
+                        FontSize="17"
+                        Padding="10,8"
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"
+                        IsEnabled="{Binding CanUpload}"
+                        Click="OnSendPictureClick"/>
+
+                <Button Grid.Column="2"
+                        Content="📎"
+                        ToolTip.Tip="Send a file"
+                        FontSize="17"
+                        Padding="10,8"
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"
+                        IsEnabled="{Binding CanUpload}"
+                        Click="OnSendFileClick"/>
+
+                <TextBox Grid.Column="3"
+                         Text="{Binding Draft}"
+                         CaretIndex="{Binding DraftCaretIndex, Mode=TwoWay}"
                          Watermark="Write a message..."
                          MinHeight="46"
+                         Margin="12,0,0,0"
                          VerticalContentAlignment="Center">
                     <TextBox.KeyBindings>
                         <KeyBinding Gesture="Enter"
@@ -418,7 +661,7 @@
                     </TextBox.KeyBindings>
                 </TextBox>
 
-                <StackPanel Grid.Column="1"
+                <StackPanel Grid.Column="4"
                             Orientation="Horizontal"
                             VerticalAlignment="Center"
                             Margin="12,0,0,0">
@@ -440,6 +683,26 @@
                 </StackPanel>
             </Grid>
         </Border>
-
     </Grid>
+
+    <!-- Picture viewer: click a picture to open it, Esc or the button closes it -->
+    <Grid IsVisible="{Binding IsViewerVisible}"
+          Background="#E6000000"
+          RowDefinitions="Auto,*">
+        <Button Content="✕  Close"
+                HorizontalAlignment="Right"
+                Margin="0,16,16,8"
+                Command="{Binding CloseViewerCommand}"/>
+        <Image Grid.Row="1"
+               Source="{Binding ViewerImage}"
+               Stretch="Uniform"
+               StretchDirection="DownOnly"
+               Margin="24,0,24,24"/>
+        <TextBlock Grid.Row="1"
+                   Text="{Binding ViewerStatus}"
+                   Foreground="#FFFFFF"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"/>
+    </Grid>
+    </Panel>
 </UserControl>

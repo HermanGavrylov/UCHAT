@@ -127,6 +127,13 @@ public sealed class Database
 
             CREATE INDEX IF NOT EXISTS idx_files_conversation
             ON files(conversation_id, created_at);
+
+            CREATE TABLE IF NOT EXISTS group_conversations (
+                conversation_id INTEGER PRIMARY KEY
+                    REFERENCES conversations(id),
+                title TEXT NOT NULL,
+                created_by INTEGER NOT NULL REFERENCES users(id)
+            );
             """;
 
         cmd.ExecuteNonQuery();

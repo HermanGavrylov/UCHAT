@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:uchat.ViewModels"
+             xmlns:m="using:uchat.Models"
+             x:Class="uchat.Views.CreateGroupView"
+             x:DataType="vm:CreateGroupViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto" Margin="30" Background="#0B1120">
+
+        <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,20">
+            <Button Content="← Back"
+                    Command="{Binding CancelCommand}"
+                    Padding="14,8"/>
+            <TextBlock Grid.Column="1"
+                       Text="{Binding Heading}"
+                       FontSize="26"
+                       FontWeight="Bold"
+                       Foreground="#F1F5FC"
+                       VerticalAlignment="Center"
+                       Margin="20,0,0,0"/>
+        </Grid>
+
+        <TextBox Grid.Row="1"
+                 Text="{Binding GroupTitle}"
+                 Watermark="Group name"
+                 MaxLength="64"
+                 IsVisible="{Binding IsCreateMode}"
+                 Margin="0,0,0,10"/>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+            <TextBox Text="{Binding SearchText}" Watermark="Search people to add...">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Content="Search" Margin="10,0,0,0"
+                    Command="{Binding SearchCommand}"/>
+        </Grid>
+
+        <ListBox Grid.Row="3" Margin="0,10,0,0" MaxHeight="180"
+                 ItemsSource="{Binding SearchResults}"
+                 SelectedItem="{Binding SelectedSearchResult}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:UserSummary">
+                    <TextBlock Text="{Binding Username}"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <TextBlock Grid.Row="4"
+                   Text="Click a name above to add it. Selected:"
+                   Foreground="#8191AA"
+                   Margin="0,15,0,5"/>
+
+        <ScrollViewer Grid.Row="5">
+            <ItemsControl ItemsSource="{Binding SelectedMembers}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="m:UserSummary">
+                        <Border Background="#203A60" CornerRadius="12" Padding="10,4" Margin="0,0,6,6">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Username}" Foreground="#E8EEF8" VerticalAlignment="Center"/>
+                                <Button Content="✕"
+                                        Background="Transparent"
+                                        Padding="4,0"
+                                        Command="{Binding $parent[ItemsControl].DataContext.RemoveMemberCommand}"
+                                        CommandParameter="{Binding}"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="6"
+                   Text="{Binding StatusMessage}"
+                   Foreground="#F08B8B"
+                   Margin="0,8"/>
+
+        <Button Grid.Row="7"
+                Content="{Binding ConfirmText}"
+                Command="{Binding ConfirmCommand}"
+                HorizontalAlignment="Right"
+                Background="#3478F6"
+                Foreground="#FFFFFF"
+                BorderThickness="0"
+                CornerRadius="12"
+                Padding="22,10"/>
+    </Grid>
+
+</UserControl>
