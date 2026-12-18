@@ -12,7 +12,8 @@ namespace uchat.ViewModels;
 
 public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
 {
-    private const long MaxPictureSize = 25 * 1024 * 1024;
+    private const long MaxUploadSize = 25 * 1024 * 1024;
+    private const string RecentTab = "Recent";
 
     private static readonly Dictionary<string, string> PictureTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -40,6 +41,17 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private string _membersText = string.Empty;
     [ObservableProperty] private bool _isEmojiPanelOpen;
+    [ObservableProperty] private int _draftCaretIndex;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStickerTab))]
+    [NotifyPropertyChangedFor(nameof(IsEmojiTab))]
+    [NotifyPropertyChangedFor(nameof(IsRecentEmpty))]
+    private string _selectedEmojiTab = RecentTab;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRecentEmpty))]
+    private IReadOnlyList<string> _shownEmojis = RecentEmojis.Items.ToList();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsViewerOpen))]
@@ -53,8 +65,8 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     private ChatMessageItem? _editingMessage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSendPicture))]
-    private bool _isSendingPicture;
+    [NotifyPropertyChangedFor(nameof(CanUpload))]
+    private bool _isUploading;
 
     public ChatWindowViewModel(IChatService chatService, IFileService fileService, ImageCache imageCache,
         ConversationSummary conversation, AuthenticatedUser me, Action onBack, Action onAddMembers)
@@ -69,23 +81,27 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         _chatService.MessageReceived += OnMessageReceived;
         _chatService.MessageChanged += OnMessageChanged;
         _chatService.GroupMembersChanged += OnGroupMembersChanged;
+        if (ShownEmojis.Count == 0)
+            SelectEmojiTab(EmojiCategory.All[0].Name);
+
         _ = RefreshAsync();
     }
+
+    public Func<string, Task<string?>>? AskSavePath { get; set; }
 
     public long ConversationId => _conversation.ConversationId;
     public string Title => _conversation.Title;
     public bool IsGroup => _conversation.IsGroup;
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();
     public bool IsEditing => EditingMessage is not null;
-    public bool CanSendPicture => !IsSendingPicture;
+    public bool CanUpload => !IsUploading;
     public bool IsViewerOpen => ViewerImage is not null;
 
-    public IReadOnlyList<string> Emojis { get; } =
-    [
-        "😀", "😂", "😊", "😍", "😎", "🤔", "😢", "😡",
-        "👍", "👎", "👏", "🙏", "💪", "👋", "🤝", "✌️",
-        "❤️", "🔥", "🎉", "✅", "❌", "⭐", "☕", "🍕",
-    ];
+    public IReadOnlyList<EmojiCategory> EmojiCategories => EmojiCategory.All;
+    public IReadOnlyList<Sticker> Stickers => Sticker.All;
+    public bool IsStickerTab => SelectedEmojiTab == nameof(Stickers);
+    public bool IsEmojiTab => !IsStickerTab;
+    public bool IsRecentEmpty => SelectedEmojiTab == RecentTab && ShownEmojis.Count == 0;
 
     public async Task RefreshAsync()
     {
@@ -176,31 +192,40 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         }
     }
 
-    public async Task SendPictureAsync(string path)
+    public Task SendPictureAsync(string path)
     {
-        if (IsSendingPicture) return;
-
         if (!PictureTypes.TryGetValue(Path.GetExtension(path), out string? contentType))
         {
             StatusMessage = "Only PNG, JPG, GIF, BMP and WEBP pictures can be sent.";
-            return;
+            return Task.CompletedTask;
         }
 
-        if (new FileInfo(path).Length > MaxPictureSize)
+        return UploadAndSendAsync(path, contentType, ImageMessage.Format, "picture");
+    }
+
+    public Task SendFileAsync(string path) =>
+        UploadAndSendAsync(path, "application/octet-stream", FileMessage.Format, "file");
+
+    private async Task UploadAndSendAsync(string path, string contentType,
+        Func<long, string> formatMessage, string what)
+    {
+        if (IsUploading) return;
+
+        if (new FileInfo(path).Length > MaxUploadSize)
         {
-            StatusMessage = "That picture is bigger than 25 MB.";
+            StatusMessage = $"That {what} is bigger than 25 MB.";
             return;
         }
 
-        IsSendingPicture = true;
-        StatusMessage = "Sending picture...";
+        IsUploading = true;
+        StatusMessage = $"Sending {what}...";
         try
         {
             JsonElement file = await _fileService.UploadAsync(_conversation.ConversationId, path, contentType);
             long fileId = file.GetProperty("id").GetInt64();
 
             ChatMessage message = await _chatService.SendMessageAsync(
-                _conversation.ConversationId, ImageMessage.Format(fileId));
+                _conversation.ConversationId, formatMessage(fileId));
 
             if (!_disposed)
             {
@@ -212,11 +237,55 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         {
             Debug.WriteLine(ex);
             if (!_disposed)
-                StatusMessage = "Couldn't send the picture.";
+                StatusMessage = $"Couldn't send the {what}.";
         }
         finally
         {
-            IsSendingPicture = false;
+            IsUploading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SendSticker(Sticker? sticker)
+    {
+        if (sticker is null) return;
+
+        IsEmojiPanelOpen = false;
+        StatusMessage = string.Empty;
+        try
+        {
+            Show(await _chatService.SendMessageAsync(_conversation.ConversationId, sticker.MessageText));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            StatusMessage = "Sticker not sent.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveFile(ChatMessageItem? item)
+    {
+        if (item is null || !item.CanSaveFile || AskSavePath is null) return;
+
+        string? path = await AskSavePath(item.FileName);
+        if (path is null || _disposed) return;
+
+        item.SetSavingFile(true);
+        item.SetFileStatus("Saving...");
+        try
+        {
+            await _fileService.DownloadAsync(item.AttachedFileId, path);
+            item.SetFileStatus("Saved");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            item.SetFileStatus("Couldn't save the file.");
+        }
+        finally
+        {
+            item.SetSavingFile(false);
         }
     }
 
@@ -262,7 +331,24 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     private void ToggleEmojiPanel() => IsEmojiPanelOpen = !IsEmojiPanelOpen;
 
     [RelayCommand]
-    private void InsertEmoji(string emoji) => Draft += emoji;
+    private void SelectEmojiTab(string tab)
+    {
+        SelectedEmojiTab = tab;
+
+        if (tab == RecentTab)
+            ShownEmojis = RecentEmojis.Items.ToList();
+        else if (EmojiCategory.All.FirstOrDefault(c => c.Name == tab) is { } category)
+            ShownEmojis = category.Emojis;
+    }
+
+    [RelayCommand]
+    private void InsertEmoji(string emoji)
+    {
+        int caret = Math.Clamp(DraftCaretIndex, 0, Draft.Length);
+        Draft = Draft.Insert(caret, emoji);
+        DraftCaretIndex = caret + emoji.Length;
+        RecentEmojis.Add(emoji);
+    }
 
     [RelayCommand]
     private void CancelEdit() { EditingMessage = null; Draft = string.Empty; }
@@ -329,6 +415,23 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         Messages.Add(item);
         if (item.IsImage)
             _ = LoadPictureAsync(item);
+        else if (item.IsFile)
+            _ = LoadFileInfoAsync(item);
+    }
+
+    private async Task LoadFileInfoAsync(ChatMessageItem item)
+    {
+        try
+        {
+            FileDetails details = await _fileService.GetInfoAsync(item.AttachedFileId);
+            if (!_disposed)
+                item.SetFileInfo(details);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            item.SetFileStatus("Couldn't load the file.");
+        }
     }
 
     private async Task LoadPictureAsync(ChatMessageItem item)
@@ -390,6 +493,7 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
 
             ViewerImage?.Dispose();
             ViewerImage = null;
+            AskSavePath = null;
         }
         base.Dispose(disposing);
     }

@@ -197,7 +197,7 @@ public partial class MainViewModel : ViewModelBase
                 title = $"{sender} in {conversation.Title}";
             }
 
-            ShowToast(conversation, title, ImageMessage.Preview(message.Text));
+            ShowToast(conversation, title, MessagePreview.For(message.Text));
         }
         catch (Exception ex)
         {

@@ -84,6 +84,7 @@ public static partial class DaemonLauncher
         _uploads = new();
 
     private sealed class UploadSession(
+        ClientConnection owner,
         long userId,
         long conversationId,
         string fileName,
@@ -92,6 +93,7 @@ public static partial class DaemonLauncher
         long expectedSize,
         FileStream stream)
     {
+        public ClientConnection Owner { get; } = owner;
         public long UserId { get; } = userId;
         public long ConversationId { get; } = conversationId;
         public string FileName { get; } = fileName;
@@ -257,6 +259,7 @@ public static partial class DaemonLauncher
         {
             if (conn is not null)
             {
+                await AbortUploadsAsync(conn);
                 RemoveConnection(conn);
                 await conn.DisposeAsync();
             }
@@ -393,6 +396,9 @@ public static partial class DaemonLauncher
             case "download_file":
                 return HandleDownloadFileAsync(conn, env);
 
+            case "file_info":
+                return HandleFileInfoAsync(conn, env);
+
             case "create_group":
                 return HandleCreateGroupAsync(conn, env);
 
@@ -490,6 +496,7 @@ public static partial class DaemonLauncher
                 FileOptions.Asynchronous);
 
             var session = new UploadSession(
+                conn,
                 userId,
                 p.ConversationId,
                 p.FileName,
@@ -550,7 +557,8 @@ public static partial class DaemonLauncher
         }
 
         if (!_uploads.TryGetValue(p.TransferId, out var session) ||
-            session.UserId != userId)
+            session.UserId != userId ||
+            session.Owner != conn)
         {
             await Reply(conn, env, "error",
                 new { code = "upload_not_found" });
@@ -624,7 +632,8 @@ public static partial class DaemonLauncher
         }
 
         if (!_uploads.TryGetValue(p.TransferId, out var session) ||
-            session.UserId != userId)
+            session.UserId != userId ||
+            session.Owner != conn)
         {
             await Reply(conn, env, "error",
                 new { code = "upload_not_found" });

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Channels;
 using Uchat.Shared.Protocol;
+using uchat.Models;
 
 namespace uchat.Services;
 
@@ -100,6 +101,22 @@ public sealed class TcpFileService : IFileService, IDisposable
             "complete_upload",
             new { transferId },
             cancellationToken);
+    }
+
+    public async Task<FileDetails> GetInfoAsync(
+        long fileId,
+        CancellationToken cancellationToken = default)
+    {
+        JsonElement info = await RequestAsync(
+            "file_info",
+            new { fileId },
+            cancellationToken);
+
+        return new FileDetails(
+            info.GetProperty("id").GetInt64(),
+            info.GetProperty("fileName").GetString() ?? "file",
+            info.GetProperty("contentType").GetString() ?? "application/octet-stream",
+            info.GetProperty("size").GetInt64());
     }
 
     public async Task DownloadAsync(

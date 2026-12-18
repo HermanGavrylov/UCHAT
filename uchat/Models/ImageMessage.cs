@@ -26,6 +26,4 @@ public static class ImageMessage
         return long.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out fileId)
             && fileId > 0;
     }
-    public static string Preview(string text) =>
-        TryParse(text, out _) ? "📷 Photo" : text;
 }
