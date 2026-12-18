@@ -15,6 +15,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
     private readonly IChatService _chatService;
     private readonly Action<ConversationSummary> _onOpenChat;
     private readonly Action _onNewGroup;
+    private readonly Action _onOpenSettings;
 
     private int _searchRequestId;
     private int _loadRequestId;
@@ -34,6 +35,11 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
     public ObservableCollection<UserSummary> SearchResults { get; } = new();
     public ObservableCollection<ConversationSummary> Conversations { get; } = new();
 
+    public string Username { get; }
+
+    public string UserInitial =>
+        string.IsNullOrWhiteSpace(Username) ? "?" : Username[..1].ToUpperInvariant();
+
     public bool HasConversations => Conversations.Count > 0;
     public bool ShowNoConversations => !IsLoading && !HasConversations;
     public bool HasSearchResults => SearchResults.Count > 0;
@@ -52,8 +58,12 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
     public ChatListViewModel(
         IChatService chatService,
         Action<ConversationSummary> onOpenChat,
-        Action onNewGroup)
+        Action onNewGroup,
+        string username,
+        Action onOpenSettings)
     {
+        Username = username;
+        _onOpenSettings = onOpenSettings;
         _chatService = chatService;
         _onOpenChat = onOpenChat;
         _onNewGroup = onNewGroup;
@@ -104,6 +114,9 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
 
     [RelayCommand]
     private void NewGroup() => _onNewGroup();
+
+    [RelayCommand]
+    private void OpenSettings() => _onOpenSettings();
 
     private void OnConversationAdded(object? sender, ConversationSummary conversation) =>
         Dispatcher.UIThread.Post(() =>

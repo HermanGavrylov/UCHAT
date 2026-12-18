@@ -11,4 +11,12 @@ public interface IAuthenticationService
         string password);
 
     Task<AuthenticationResult> ReauthenticateAsync();
+
+    Task<AuthenticationResult> ChangeUsernameAsync(string newUsername);
+
+    Task<AuthenticationResult> ChangePasswordAsync(
+        string currentPassword,
+        string newPassword);
+
+    Task<bool> SaveThemeAsync(string themeName);
 }

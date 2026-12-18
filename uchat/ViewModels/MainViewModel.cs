@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using uchat.Services;
 using uchat.Models;
+using uchat.Themes;
 
 namespace uchat.ViewModels;
 
@@ -103,7 +104,7 @@ public partial class MainViewModel : ViewModelBase
     {
         NavigateTo(new LoginViewModel(
             _authService,
-            ShowChatList,
+            OnSignedIn,
             ShowRegister));
     }
 
@@ -112,6 +113,13 @@ public partial class MainViewModel : ViewModelBase
         NavigateTo(new RegisterViewModel(
             _authService,
             ShowLogin));
+    }
+
+    private void OnSignedIn(AuthenticatedUser user)
+    {
+        // Each account has its own theme, saved on the server
+        ThemeManager.Apply(ThemeManager.Find(user.Theme) ?? AppThemes.All[0]);
+        ShowChatList(user);
     }
 
     private void ShowChatList(AuthenticatedUser user)
@@ -126,7 +134,23 @@ public partial class MainViewModel : ViewModelBase
         }
 
         _reconnectService.Enable();
-        NavigateTo(new ChatListViewModel(_chatService, ShowChatWindow, ShowCreateGroup));
+        NavigateTo(new ChatListViewModel(
+            _chatService,
+            ShowChatWindow,
+            ShowCreateGroup,
+            user.Username,
+            ShowSettings));
+    }
+
+    private void ShowSettings()
+    {
+        HideToast();
+
+        NavigateTo(new SettingsViewModel(
+            _authService,
+            _currentUser!,
+            onUserChanged: user => _currentUser = user,
+            onBack: () => ShowChatList(_currentUser!)));
     }
 
     private void ShowChatWindow(ConversationSummary conversation)

@@ -13,76 +13,79 @@
         Height="750"
         MinWidth="850"
         MinHeight="600"
-        Background="#0B1120">
+        Foreground="{DynamicResource TextBrush}"
+        Background="{DynamicResource AppBackgroundBrush}">
 
-    <DockPanel Background="#0B1120">
+    <Panel>
+        <Border Background="{DynamicResource GlowBrush}" IsHitTestVisible="False"/>
 
-        <Border DockPanel.Dock="Top"
-                Background="#172B49"
-                BorderBrush="#2C5792"
-                BorderThickness="0,0,0,1"
-                Padding="12,7"
-                IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <DockPanel>
+            <Border DockPanel.Dock="Top"
+                    Background="{DynamicResource ChipBrush}"
+                    Padding="12,7"
+                    IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
 
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Center"
-                        Spacing="9">
-                <Ellipse Width="7"
-                         Height="7"
-                         Fill="#70A8FF"
-                         VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding ConnectionStatus}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="#C6DCFF"
-                           VerticalAlignment="Center"/>
-            </StackPanel>
-        </Border>
-
-        <Panel>
-            <ContentControl Content="{Binding CurrentViewModel}"/>
-
-            <!-- New-message popup, hides itself after a few seconds -->
-            <Border IsVisible="{Binding IsToastVisible}"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    Margin="0,16,16,0"
-                    Width="320"
-                    Background="#19283D"
-                    BorderBrush="#2C5792"
-                    BorderThickness="1"
-                    CornerRadius="12"
-                    Padding="14,10"
-                    BoxShadow="0 4 16 0 #60000000">
-                <Grid ColumnDefinitions="*,Auto">
-                    <Button Background="Transparent"
-                            BorderThickness="0"
-                            Padding="0"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Command="{Binding OpenToastCommand}">
-                        <StackPanel Spacing="3">
-                            <TextBlock Text="{Binding ToastTitle}"
-                                       Foreground="#F1F5FC"
-                                       FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding ToastText}"
-                                       Foreground="#A9B8CF"
-                                       TextWrapping="Wrap"
-                                       MaxLines="2"
-                                       TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Grid.Column="1"
-                            Content="✕"
-                            Foreground="#8191AA"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Padding="6,0"
-                            VerticalAlignment="Top"
-                            Command="{Binding CloseToastCommand}"/>
-                </Grid>
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Spacing="9">
+                    <Ellipse Width="7"
+                             Height="7"
+                             Fill="{DynamicResource AccentBrush}"
+                             VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding ConnectionStatus}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
             </Border>
-        </Panel>
-    </DockPanel>
+
+            <Panel>
+                <ContentControl Content="{Binding CurrentViewModel}"/>
+
+                <Border IsVisible="{Binding IsToastVisible}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="0,20,20,0"
+                        Width="330"
+                        Background="{DynamicResource PopupBrush}"
+                        BorderBrush="{DynamicResource LineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="18"
+                        Padding="14,12"
+                        BoxShadow="{DynamicResource CardShadow}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Width="4"
+                                CornerRadius="2"
+                                Margin="0,2,12,2"
+                                Background="{DynamicResource AccentGradientBrush}"/>
+                        <Button Grid.Column="1"
+                                Classes="ghost"
+                                Padding="0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Command="{Binding OpenToastCommand}">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding ToastTitle}"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding ToastText}"
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           TextWrapping="Wrap"
+                                           MaxLines="2"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2"
+                                Classes="ghost"
+                                Content="✕"
+                                Foreground="{DynamicResource MutedBrush}"
+                                Padding="6,2"
+                                VerticalAlignment="Top"
+                                Command="{Binding CloseToastCommand}"/>
+                    </Grid>
+                </Border>
+            </Panel>
+        </DockPanel>
+    </Panel>
 </Window>

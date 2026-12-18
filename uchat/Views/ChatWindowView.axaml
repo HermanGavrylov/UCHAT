@@ -2,16 +2,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:uchat.ViewModels"
              xmlns:models="using:uchat.Models"
+             xmlns:t="using:uchat.Themes"
              x:Class="uchat.Views.ChatWindowView"
              x:DataType="vm:ChatWindowViewModel">
  
     <UserControl.Resources>
-        <!-- The part of a bubble that is the same for your messages and theirs -->
         <DataTemplate x:Key="MessageBody" x:DataType="vm:ChatMessageItem">
             <StackPanel Spacing="5">
                 <SelectableTextBlock Text="{Binding Text}"
                                      IsVisible="{Binding IsPlainText}"
-                                     Foreground="#F1F5FC"
                                      FontSize="{Binding TextSize}"
                                      TextWrapping="Wrap"/>
  
@@ -31,7 +30,7 @@
                     </Button>
                     <TextBlock Text="{Binding ImageStatus}"
                                IsVisible="{Binding !HasImage}"
-                               Foreground="#A9B8CF"
+                               Opacity="0.75"
                                FontStyle="Italic"
                                FontSize="13"/>
                 </Panel>
@@ -56,10 +55,10 @@
                 </Border>
  
                 <Border IsVisible="{Binding IsFile}"
-                        Background="#0E1829"
-                        BorderBrush="#2B3C56"
+                        Background="{DynamicResource FieldBrush}"
+                        BorderBrush="{DynamicResource LineBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
+                        CornerRadius="14"
                         Padding="10,8"
                         MinWidth="240">
                     <Grid ColumnDefinitions="Auto,*,Auto">
@@ -71,17 +70,15 @@
                                     VerticalAlignment="Center">
                             <TextBlock Text="{Binding FileName}"
                                        FontWeight="SemiBold"
-                                       Foreground="#F1F5FC"
+                                       Foreground="{DynamicResource TextBrush}"
                                        TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding FileStatus}"
                                        FontSize="12"
-                                       Foreground="#8191AA"/>
+                                       Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                         <Button Grid.Column="2"
+                                Classes="primary"
                                 Content="Save"
-                                Background="#3478F6"
-                                Foreground="#FFFFFF"
-                                BorderThickness="0"
                                 Padding="12,4"
                                 VerticalAlignment="Center"
                                 IsEnabled="{Binding CanSaveFile}"
@@ -92,7 +89,7 @@
  
                 <TextBlock Text="{Binding Text}"
                            IsVisible="{Binding IsDeleted}"
-                           Foreground="#A9B8CF"
+                           Opacity="0.75"
                            FontStyle="Italic"
                            FontSize="13"
                            TextWrapping="Wrap"/>
@@ -105,35 +102,27 @@
     </UserControl.KeyBindings>
  
     <Panel>
-    <Grid Background="#0B1120" RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
+    <Border Classes="card" Margin="14">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto">
  
         <Border Grid.Row="0"
-                Background="#111C2E"
-                BorderBrush="#24334A"
+                BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="22,15">
+                Padding="18,14">
  
             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-                <Button Content="←"
-                        Width="40"
-                        Height="40"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        Padding="0"
+                <Button Classes="icon"
+                        Content="←"
+                        ToolTip.Tip="Back to chats"
                         Command="{Binding BackCommand}"/>
  
                 <Border Grid.Column="1"
-                        Width="42"
-                        Height="42"
-                        CornerRadius="13"
-                        Background="#203A60"
+                        Classes="avatar"
+                        Width="44"
+                        Height="44"
+                        Background="{Binding Title, Converter={x:Static t:AvatarBrushConverter.Instance}}"
                         Margin="14,0,0,0">
-                    <TextBlock Text="{Binding Initial}"
-                               FontSize="19"
-                               FontWeight="Bold"
-                               Foreground="#8CB6FF"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Initial}" FontSize="18"/>
                 </Border>
  
                 <StackPanel Grid.Column="2"
@@ -141,16 +130,16 @@
                             Margin="12,0,0,0"
                             Spacing="3">
                     <TextBlock Text="{Binding Title}"
-                               FontSize="16"
-                               FontWeight="Bold"
-                               Foreground="#F1F5FC"/>
+                               FontSize="17"
+                               FontWeight="Bold"/>
                     <TextBlock Text="{Binding Subtitle}"
                                FontSize="11"
-                               Foreground="#8191AA"
+                               Foreground="{DynamicResource MutedBrush}"
                                TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
  
                 <Button Grid.Column="3"
+                        Classes="icon"
                         Content="🔍"
                         ToolTip.Tip="Search messages"
                         Command="{Binding ToggleSearchCommand}"
@@ -178,23 +167,19 @@
             </TextBox>
             <TextBlock Grid.Column="1"
                        Text="{Binding SearchSummary}"
-                       Foreground="#8191AA"
+                       Foreground="{DynamicResource MutedBrush}"
                        Margin="10,0,0,0"
                        VerticalAlignment="Center"/>
         </Grid>
  
-        <Grid Grid.Row="2" Margin="24,18">
-            <Border Background="#0E1829"
-                    BorderBrush="#1D2B40"
-                    BorderThickness="1"
-                    CornerRadius="16"
-                    Padding="20">
+        <Grid Grid.Row="2" Margin="8,6">
+            <Border Padding="16,12">
  
                 <Grid>
                     <ScrollViewer x:Name="MessagesScroll"
                                   VerticalScrollBarVisibility="Auto">
  
-                        <ItemsControl ItemsSource="{Binding Messages}">
+                        <ItemsControl ItemsSource="{Binding Messages}" Margin="0,0,14,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ChatMessageItem">
  
@@ -202,9 +187,11 @@
  
                                         <Border IsVisible="{Binding IsMine}"
                                                 PointerPressed="MessageBorder_PointerPressed"
-                                                Background="#245CC1"
+                                                Background="{DynamicResource MyBubbleBrush}"
+                                                TextElement.Foreground="{DynamicResource MyBubbleTextBrush}"
+                                                BoxShadow="{DynamicResource AccentShadow}"
                                                 HorizontalAlignment="Right"
-                                                CornerRadius="15,15,4,15"
+                                                CornerRadius="18,18,6,18"
                                                 Padding="15,11"
                                                 MaxWidth="560"
                                                 MinWidth="90">
@@ -224,7 +211,7 @@
                                                 <TextBlock Text="{Binding SenderName}"
                                                            FontSize="11"
                                                            FontWeight="Bold"
-                                                           Foreground="#C7DCFF"/>
+                                                           Foreground="{DynamicResource MyBubbleMetaBrush}"/>
  
                                                 <ContentControl Content="{Binding}"
                                                                 ContentTemplate="{StaticResource MessageBody}"/>
@@ -235,10 +222,10 @@
                                                     <TextBlock Text="edited"
                                                                IsVisible="{Binding IsEdited}"
                                                                FontSize="10"
-                                                               Foreground="#C7DCFF"/>
+                                                               Foreground="{DynamicResource MyBubbleMetaBrush}"/>
                                                     <TextBlock Text="{Binding Time}"
                                                                FontSize="10"
-                                                               Foreground="#C7DCFF"/>
+                                                               Foreground="{DynamicResource MyBubbleMetaBrush}"/>
                                                 </StackPanel>
  
                                                 <StackPanel Orientation="Horizontal"
@@ -257,7 +244,7 @@
                                                             <!-- No reactions yet: show the add-reaction icon -->
                                                             <TextBlock Text="☺"
                                                                        FontSize="19"
-                                                                       Foreground="#A9CBFF"
+                                                                       Foreground="{DynamicResource MyBubbleMetaBrush}"
                                                                        IsVisible="{Binding !HasReactions}"
                                                                        HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"/>
@@ -271,8 +258,8 @@
                                                                 </ItemsControl.ItemsPanel>
                                                                 <ItemsControl.ItemTemplate>
                                                                     <DataTemplate x:DataType="vm:ReactionSummary">
-                                                                        <Border Background="#193D75"
-                                                                                BorderBrush="#3478F6"
+                                                                        <Border Background="#33FFFFFF"
+                                                                                BorderBrush="#40FFFFFF"
                                                                                 BorderThickness="1"
                                                                                 CornerRadius="10"
                                                                                 Padding="7,3">
@@ -291,7 +278,7 @@
                                                         </Panel>
                                                         <Button.Flyout>
                                                             <Flyout>
-                                                                <Border Background="#19283D" CornerRadius="10" Padding="8">
+                                                                <Border Background="{DynamicResource PopupBrush}" CornerRadius="16" Padding="8">
                                                                     <StackPanel Orientation="Horizontal" Spacing="5">
                                                                         <Button Content="👍" Command="{Binding ReactCommand}" CommandParameter="👍" Padding="5"/>
                                                                         <Button Content="❤️" Command="{Binding ReactCommand}" CommandParameter="❤️" Padding="5"/>
@@ -311,7 +298,7 @@
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             Padding="2"
-                                                            Foreground="#A9CBFF"
+                                                            Foreground="{DynamicResource MyBubbleMetaBrush}"
                                                             FontSize="11"/>
  
                                                     <Button Content="Delete"
@@ -320,7 +307,7 @@
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             Padding="2"
-                                                            Foreground="#FF8494"
+                                                            Foreground="#FFE1E6"
                                                             FontSize="11"/>
                                                 </StackPanel>
                                             </StackPanel>
@@ -328,9 +315,10 @@
  
                                         <Border IsVisible="{Binding !IsMine}"
                                                 PointerPressed="MessageBorder_PointerPressed"
-                                                Background="#19283D"
+                                                Background="{DynamicResource TheirBubbleBrush}"
+                                                TextElement.Foreground="{DynamicResource TextBrush}"
                                                 HorizontalAlignment="Left"
-                                                CornerRadius="15,15,15,4"
+                                                CornerRadius="18,18,18,6"
                                                 Padding="15,11"
                                                 MaxWidth="560"
                                                 MinWidth="90">
@@ -339,7 +327,7 @@
                                                 <TextBlock Text="{Binding SenderName}"
                                                            FontSize="11"
                                                            FontWeight="Bold"
-                                                           Foreground="#83B4FF"/>
+                                                           Foreground="{DynamicResource AccentTextBrush}"/>
  
                                                 <ContentControl Content="{Binding}"
                                                                 ContentTemplate="{StaticResource MessageBody}"/>
@@ -350,10 +338,10 @@
                                                     <TextBlock Text="edited"
                                                                IsVisible="{Binding IsEdited}"
                                                                FontSize="10"
-                                                               Foreground="#8191AA"/>
+                                                               Foreground="{DynamicResource MutedBrush}"/>
                                                     <TextBlock Text="{Binding Time}"
                                                                FontSize="10"
-                                                               Foreground="#8191AA"/>
+                                                               Foreground="{DynamicResource MutedBrush}"/>
                                                 </StackPanel>
  
                                                 <StackPanel Orientation="Horizontal"
@@ -372,7 +360,7 @@
                                                             <!-- No reactions yet: show the add-reaction icon -->
                                                             <TextBlock Text="☺"
                                                                        FontSize="19"
-                                                                       Foreground="#A9CBFF"
+                                                                       Foreground="{DynamicResource AccentTextBrush}"
                                                                        IsVisible="{Binding !HasReactions}"
                                                                        HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"/>
@@ -386,8 +374,8 @@
                                                                 </ItemsControl.ItemsPanel>
                                                                 <ItemsControl.ItemTemplate>
                                                                     <DataTemplate x:DataType="vm:ReactionSummary">
-                                                                        <Border Background="#243B60"
-                                                                                BorderBrush="#3478F6"
+                                                                        <Border Background="{DynamicResource ChipBrush}"
+                                                                                BorderBrush="{DynamicResource AccentBrush}"
                                                                                 BorderThickness="1"
                                                                                 CornerRadius="10"
                                                                                 Padding="7,3">
@@ -396,7 +384,7 @@
                                                                                 <TextBlock Text="{Binding Count}"
                                                                                            IsVisible="{Binding ShowCount}"
                                                                                            FontSize="11"
-                                                                                           Foreground="White"
+                                                                                           Foreground="{DynamicResource TextBrush}"
                                                                                            VerticalAlignment="Center"/>
                                                                             </StackPanel>
                                                                         </Border>
@@ -406,7 +394,7 @@
                                                         </Panel>
                                                         <Button.Flyout>
                                                             <Flyout>
-                                                                <Border Background="#19283D" CornerRadius="10" Padding="8">
+                                                                <Border Background="{DynamicResource PopupBrush}" CornerRadius="16" Padding="8">
                                                                     <StackPanel Orientation="Horizontal" Spacing="5">
                                                                         <Button Content="👍" Command="{Binding ReactCommand}" CommandParameter="👍" Padding="5"/>
                                                                         <Button Content="❤️" Command="{Binding ReactCommand}" CommandParameter="❤️" Padding="5"/>
@@ -438,7 +426,7 @@
                                      Width="180"
                                      Height="4"/>
                         <TextBlock Text="Loading messages..."
-                                   Foreground="#8191AA"
+                                   Foreground="{DynamicResource MutedBrush}"
                                    FontSize="13"
                                    HorizontalAlignment="Center"/>
                     </StackPanel>
@@ -453,11 +441,11 @@
                         <TextBlock Text="No messages yet"
                                    FontSize="17"
                                    FontWeight="SemiBold"
-                                   Foreground="#F1F5FC"
+                                   Foreground="{DynamicResource TextBrush}"
                                    HorizontalAlignment="Center"/>
                         <TextBlock Text="Say hi, send a sticker or share a picture."
                                    FontSize="12"
-                                   Foreground="#8191AA"
+                                   Foreground="{DynamicResource MutedBrush}"
                                    HorizontalAlignment="Center"
                                    TextWrapping="Wrap"/>
                     </StackPanel>
@@ -467,29 +455,29 @@
  
         <Border Grid.Row="3"
                 Margin="24,0"
-                Background="#351D2B"
-                BorderBrush="#713449"
+                Background="{DynamicResource DangerSurfaceBrush}"
+                BorderBrush="{DynamicResource DangerBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="8"
-                Padding="10,8"
+                CornerRadius="12"
+                Padding="12,8"
                 IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <TextBlock Text="{Binding StatusMessage}"
-                       Foreground="#FFB4C0"
+                       Foreground="{DynamicResource DangerBrush}"
                        FontSize="12"
                        TextWrapping="Wrap"/>
         </Border>
  
         <Border Grid.Row="4"
                 IsVisible="{Binding IsEditing}"
-                Background="#172B49"
-                BorderBrush="#2C5792"
+                Background="{DynamicResource ChipBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="1"
-                CornerRadius="10"
+                CornerRadius="14"
                 Padding="12,8"
                 Margin="24,10,24,0">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="Editing message. Enter saves, Esc cancels."
-                           Foreground="#A9CBFF"
+                           Foreground="{DynamicResource AccentTextBrush}"
                            FontSize="12"
                            VerticalAlignment="Center"/>
                 <Button Grid.Column="1"
@@ -502,10 +490,10 @@
  
         <Border Grid.Row="5"
                 IsVisible="{Binding IsEmojiPanelOpen}"
-                Background="#111C2E"
-                BorderBrush="#24334A"
+                Background="{DynamicResource PopupBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="1"
-                CornerRadius="12"
+                CornerRadius="18"
                 Padding="8"
                 Margin="24,10,24,0">
             <StackPanel Spacing="6">
@@ -552,14 +540,14 @@
                 <TextBlock Text="{Binding SelectedEmojiTab}"
                            FontSize="11"
                            FontWeight="SemiBold"
-                           Foreground="#8191AA"/>
+                           Foreground="{DynamicResource MutedBrush}"/>
  
                 <ScrollViewer MaxHeight="170"
                               IsVisible="{Binding IsEmojiTab}">
                     <Panel>
                         <TextBlock Text="Emoji you use will show up here."
                                    IsVisible="{Binding IsRecentEmpty}"
-                                   Foreground="#8191AA"
+                                   Foreground="{DynamicResource MutedBrush}"
                                    FontStyle="Italic"/>
                         <ItemsControl ItemsSource="{Binding ShownEmojis}">
                             <ItemsControl.ItemsPanel>
@@ -623,47 +611,41 @@
         </Border>
  
         <Border Grid.Row="6"
-                Background="#111C2E"
-                BorderBrush="#24334A"
-                BorderThickness="0,1,0,0"
-                Margin="0,10,0,0"
-                Padding="22,16">
+                Background="{DynamicResource FieldBrush}"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1"
+                CornerRadius="26"
+                Margin="16,10,16,16"
+                Padding="6">
  
             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
-                <Button Content="😀"
+                <Button Classes="icon ghost"
+                        Content="😀"
                         ToolTip.Tip="Emoji and stickers"
-                        FontSize="17"
-                        Padding="10,8"
-                        VerticalAlignment="Center"
                         Focusable="False"
                         Command="{Binding ToggleEmojiPanelCommand}"/>
  
                 <Button Grid.Column="1"
+                        Classes="icon ghost"
                         Content="📷"
                         ToolTip.Tip="Send a picture"
-                        FontSize="17"
-                        Padding="10,8"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
                         IsEnabled="{Binding CanUpload}"
                         Click="OnSendPictureClick"/>
  
                 <Button Grid.Column="2"
+                        Classes="icon ghost"
                         Content="📎"
                         ToolTip.Tip="Send a file"
-                        FontSize="17"
-                        Padding="10,8"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
                         IsEnabled="{Binding CanUpload}"
                         Click="OnSendFileClick"/>
  
                 <TextBox Grid.Column="3"
+                         Classes="bare"
                          Text="{Binding Draft}"
                          CaretIndex="{Binding DraftCaretIndex, Mode=TwoWay}"
                          Watermark="Write a message..."
-                         MinHeight="46"
-                         Margin="12,0,0,0"
+                         MinHeight="40"
+                         Margin="6,0"
                          VerticalContentAlignment="Center">
                     <TextBox.KeyBindings>
                         <KeyBinding Gesture="Enter"
@@ -675,8 +657,7 @@
  
                 <StackPanel Grid.Column="4"
                             Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Margin="12,0,0,0">
+                            VerticalAlignment="Center">
                     <ProgressBar IsIndeterminate="True"
                                  Width="35"
                                  Height="4"
@@ -684,20 +665,17 @@
                                  Margin="0,0,10,0"
                                  IsVisible="{Binding IsSending}"/>
  
-                    <Button Content="Send  →"
-                            Background="#3478F6"
-                            Foreground="White"
-                            BorderThickness="0"
-                            FontWeight="SemiBold"
-                            Padding="22,10"
+                    <Button Classes="primary icon"
+                            Content="➤"
+                            ToolTip.Tip="Send (Enter)"
                             IsEnabled="{Binding !IsSending}"
                             Command="{Binding SendCommand}"/>
                 </StackPanel>
             </Grid>
         </Border>
     </Grid>
+    </Border>
  
-    <!-- Picture viewer: click a picture to open it, Esc or the button closes it -->
     <Grid IsVisible="{Binding IsViewerVisible}"
           Background="#E6000000"
           RowDefinitions="Auto,*">

@@ -33,6 +33,84 @@ public sealed class TcpAuthenticationService : IAuthenticationService
             ? SendAsync(LoginType, credentials.Username, credentials.Password)
             : Task.FromResult(AuthenticationResult.Failed(AuthenticationError.Unknown));
 
+    public async Task<AuthenticationResult> ChangeUsernameAsync(string newUsername)
+    {
+        if (_lastCredentials is not { } credentials)
+            return AuthenticationResult.Failed(AuthenticationError.Unknown);
+
+        string trimmed = newUsername.Trim();
+
+        try
+        {
+            Envelope response = await _connection.SendRequestAsync(
+                "change_username",
+                new { newUsername = trimmed });
+
+            if (response.Type == ErrorType)
+                return AuthenticationResult.Failed(MapError(response));
+
+            AuthenticationResult result = response.Type == OkType
+                ? HandleSuccess(response, trimmed)
+                : AuthenticationResult.Failed(AuthenticationError.Unknown);
+
+            // Reconnecting logs in again with these, so they must follow the new name
+            if (result.Success)
+                _lastCredentials = (trimmed, credentials.Password);
+
+            return result;
+        }
+        catch (ConnectionException)
+        {
+            return AuthenticationResult.Failed(
+                AuthenticationError.ServerUnavailable);
+        }
+    }
+
+    public async Task<AuthenticationResult> ChangePasswordAsync(
+        string currentPassword,
+        string newPassword)
+    {
+        if (_lastCredentials is not { } credentials)
+            return AuthenticationResult.Failed(AuthenticationError.Unknown);
+
+        try
+        {
+            Envelope response = await _connection.SendRequestAsync(
+                "change_password",
+                new { currentPassword, newPassword });
+
+            if (response.Type == ErrorType)
+                return AuthenticationResult.Failed(MapError(response));
+
+            if (response.Type != OkType)
+                return AuthenticationResult.Failed(AuthenticationError.Unknown);
+
+            _lastCredentials = (credentials.Username, newPassword);
+            return new AuthenticationResult(true, AuthenticationError.None);
+        }
+        catch (ConnectionException)
+        {
+            return AuthenticationResult.Failed(
+                AuthenticationError.ServerUnavailable);
+        }
+    }
+
+    public async Task<bool> SaveThemeAsync(string themeName)
+    {
+        try
+        {
+            Envelope response = await _connection.SendRequestAsync(
+                "set_theme",
+                new { theme = themeName });
+
+            return response.Type == OkType;
+        }
+        catch (ConnectionException)
+        {
+            return false;
+        }
+    }
+
     private async Task<AuthenticationResult> SendAsync(
         string type,
         string username,
@@ -80,8 +158,14 @@ public sealed class TcpAuthenticationService : IAuthenticationService
                 AuthenticationError.Unknown);
         }
 
+        string? theme =
+            payload.TryGetProperty("theme", out JsonElement themeElement) &&
+            themeElement.ValueKind == JsonValueKind.String
+                ? themeElement.GetString()
+                : null;
+
         return AuthenticationResult.Successful(
-            new AuthenticatedUser(userId, username.Trim()));
+            new AuthenticatedUser(userId, username.Trim(), theme));
     }
 
     private static AuthenticationError MapError(Envelope response)

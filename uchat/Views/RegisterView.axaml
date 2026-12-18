@@ -4,68 +4,67 @@
              x:Class="uchat.Views.RegisterView"
              x:DataType="vm:RegisterViewModel">
 
-    <Grid Background="#0B1120">
-        <Border Width="420" Padding="38" Background="#111C2E" BorderBrush="#24334A"
-                BorderThickness="1" CornerRadius="20"
+    <Grid Background="Transparent">
+        <Border Width="420" Padding="38" Classes="card" CornerRadius="28"
                 HorizontalAlignment="Center" VerticalAlignment="Center">
             <StackPanel Spacing="18">
 
                 <StackPanel Spacing="9" HorizontalAlignment="Center">
-                    <Border Width="54" Height="54" CornerRadius="16" Background="#3478F6">
+                    <Border Width="54" Height="54" CornerRadius="999" Background="{DynamicResource AccentGradientBrush}" BoxShadow="{DynamicResource AccentShadow}">
                         <TextBlock Text="U" FontSize="32" FontWeight="Bold" Foreground="White"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <TextBlock Text="UChat" FontSize="24" FontWeight="Bold" Foreground="#F1F5FC"
+                    <TextBlock Text="UChat" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
                                HorizontalAlignment="Center"/>
                 </StackPanel>
 
-                <Border Height="1" Background="#24334A"/>
+                <Border Height="1" Background="{DynamicResource LineBrush}"/>
 
                 <StackPanel Spacing="6">
                     <TextBlock Text="Create your account" FontSize="22" FontWeight="Bold"
-                               Foreground="#F1F5FC" HorizontalAlignment="Center"/>
+                               Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
                     <TextBlock Text="Join UChat and start connecting." FontSize="12"
-                               Foreground="#8191AA" HorizontalAlignment="Center"/>
+                               Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Spacing="7">
                     <TextBlock Text="USERNAME" FontSize="11" FontWeight="Bold"
-                               Foreground="#A8B7CD" LetterSpacing="1"/>
+                               Foreground="{DynamicResource MutedBrush}" LetterSpacing="1"/>
                     <TextBox Watermark="Choose a username" MinHeight="44" FontSize="15" FontWeight="SemiBold"
                              Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="7">
                     <TextBlock Text="PASSWORD" FontSize="10" FontWeight="Bold"
-                               Foreground="#A8B7CD" LetterSpacing="1"/>
+                               Foreground="{DynamicResource MutedBrush}" LetterSpacing="1"/>
                     <TextBox Watermark="Create a password" PasswordChar="●" MinHeight="44"
                              Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="7">
                     <TextBlock Text="CONFIRM PASSWORD" FontSize="10" FontWeight="Bold"
-                               Foreground="#A8B7CD" LetterSpacing="1"/>
+                               Foreground="{DynamicResource MutedBrush}" LetterSpacing="1"/>
                     <TextBox Watermark="Enter your password again" PasswordChar="●" MinHeight="44"
                              Text="{Binding ConfirmPassword, UpdateSourceTrigger=PropertyChanged}"/>
                 </StackPanel>
 
-                <Border Background="#351D2B" BorderBrush="#713449" BorderThickness="1"
-                        CornerRadius="8" Padding="10"
+                <Border Background="{DynamicResource DangerSurfaceBrush}" BorderBrush="{DynamicResource DangerBorderBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="10"
                         IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#FFB4C0"
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}"
                                FontSize="12" TextWrapping="Wrap"/>
                 </Border>
 
-                <Button Content="Create account  →" Command="{Binding RegisterCommand}"
-                        Background="#3478F6" Foreground="White" BorderThickness="0"
+                <Button Classes="primary" Content="Create account  →" Command="{Binding RegisterCommand}"
+                         Foreground="White" BorderThickness="0"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         HorizontalAlignment="Stretch" Height="46" FontSize="14" FontWeight="SemiBold"/>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5">
-                    <TextBlock Text="Already have an account?" Foreground="#8191AA"
+                    <TextBlock Text="Already have an account?" Foreground="{DynamicResource MutedBrush}"
                                FontSize="12" VerticalAlignment="Center"/>
-                    <Button Content="Sign in" Command="{Binding BackToLoginCommand}"
-                            Background="Transparent" BorderThickness="0" Foreground="#78A9FF"
+                    <Button Classes="link" Content="Sign in" Command="{Binding BackToLoginCommand}"
+                            
                             Padding="4,2" FontSize="12" VerticalAlignment="Center"/>
                 </StackPanel>
 
