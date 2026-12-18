@@ -16,6 +16,14 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
 
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private string _errorMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private bool _isLoading = true;
+
+    [ObservableProperty] private bool _isSearching;
+    [ObservableProperty] private bool _hasSearchResults;
     [ObservableProperty] private UserSummary? _selectedUser;
     [ObservableProperty] private ConversationSummary? _selectedConversation;
 
@@ -32,24 +40,30 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         _ = LoadConversationsAsync();
     }
 
+    public bool IsEmpty => !IsLoading && Conversations.Count == 0;
+
     public Task RefreshAsync() => LoadConversationsAsync();
 
     private async Task LoadConversationsAsync()
     {
+        IsLoading = Conversations.Count == 0;
         try
         {
             IReadOnlyList<ConversationSummary> list = await _chatService.ListConversationsAsync();
             Conversations.Clear();
             foreach (ConversationSummary conversation in list)
                 Conversations.Add(conversation);
-            StatusMessage = list.Count == 0
-                ? "No conversations yet. Search for someone above or create a group."
-                : string.Empty;
+            ErrorMessage = string.Empty;
         }
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            StatusMessage = "Couldn't load your chats.";
+            ErrorMessage = FriendlyError.For(ex, "load your chats");
+        }
+        finally
+        {
+            IsLoading = false;
+            OnPropertyChanged(nameof(IsEmpty));
         }
     }
 
@@ -63,29 +77,53 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
             if (Conversations.Any(c => c.ConversationId == conversation.ConversationId))
                 return;
             Conversations.Insert(0, conversation);
-            StatusMessage = string.Empty;
+            OnPropertyChanged(nameof(IsEmpty));
         });
 
     [RelayCommand]
     private async Task Search()
     {
         SearchResults.Clear();
+        HasSearchResults = false;
+        StatusMessage = string.Empty;
+        ErrorMessage = string.Empty;
+
         string query = SearchText.Trim();
         if (query.Length == 0)
+        {
+            StatusMessage = "Type a name to search.";
             return;
+        }
 
+        IsSearching = true;
+        StatusMessage = "Searching...";
         try
         {
             IReadOnlyList<UserSummary> users = await _chatService.SearchUsersAsync(query);
             foreach (UserSummary user in users)
                 SearchResults.Add(user);
-            StatusMessage = users.Count == 0 ? "No users found." : string.Empty;
+            HasSearchResults = users.Count > 0;
+            StatusMessage = users.Count == 0 ? $"Nobody matches \"{query}\"." : string.Empty;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"SEARCH ERROR: {ex}");
-            StatusMessage = $"Search failed: {ex.Message}";
+            Debug.WriteLine(ex);
+            StatusMessage = string.Empty;
+            ErrorMessage = FriendlyError.For(ex, "search");
         }
+        finally
+        {
+            IsSearching = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchText = string.Empty;
+        SearchResults.Clear();
+        HasSearchResults = false;
+        StatusMessage = string.Empty;
     }
 
     partial void OnSelectedUserChanged(UserSummary? value)
@@ -110,7 +148,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            StatusMessage = "Couldn't open the chat.";
+            ErrorMessage = FriendlyError.For(ex, "open the chat");
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -21,6 +22,7 @@ public partial class ChatWindowView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.Messages.CollectionChanged -= OnMessagesChanged;
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.AskSavePath = null;
         }
 
@@ -29,6 +31,7 @@ public partial class ChatWindowView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.Messages.CollectionChanged += OnMessagesChanged;
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.AskSavePath = AskSavePathAsync;
             ScrollToEndLater();
         }
@@ -40,6 +43,12 @@ public partial class ChatWindowView : UserControl
     {
         if (e.Action == NotifyCollectionChangedAction.Add)
             ScrollToEndLater();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ChatWindowViewModel.IsSearchOpen) && _viewModel?.IsSearchOpen == true)
+            Dispatcher.UIThread.Post(() => SearchBox.Focus(), DispatcherPriority.Background);
     }
 
     private async void OnSendPictureClick(object? sender, RoutedEventArgs e)

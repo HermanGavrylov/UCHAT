@@ -44,6 +44,14 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     [ObservableProperty] private int _draftCaretIndex;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private bool _isLoadingHistory = true;
+
+    [ObservableProperty] private bool _isSearchOpen;
+    [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty] private string _searchSummary = string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStickerTab))]
     [NotifyPropertyChangedFor(nameof(IsEmojiTab))]
     [NotifyPropertyChangedFor(nameof(IsRecentEmpty))]
@@ -95,6 +103,7 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
     public ObservableCollection<ChatMessageItem> Messages { get; } = new();
     public bool IsEditing => EditingMessage is not null;
     public bool CanUpload => !IsUploading;
+    public bool IsEmpty => !IsLoadingHistory && Messages.Count == 0;
     public bool IsViewerOpen => ViewerImage is not null;
 
     public IReadOnlyList<EmojiCategory> EmojiCategories => EmojiCategory.All;
@@ -160,7 +169,12 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            StatusMessage = $"Couldn't load history: {ex.Message}";
+            StatusMessage = FriendlyError.For(ex, "load the messages");
+        }
+        finally
+        {
+            IsLoadingHistory = false;
+            OnPropertyChanged(nameof(IsEmpty));
         }
     }
 
@@ -188,7 +202,7 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
             Debug.WriteLine(ex);
             Draft = text;
             EditingMessage = editing;
-            StatusMessage = editing is null ? "Message not sent." : "Couldn't edit the message.";
+            StatusMessage = FriendlyError.For(ex, editing is null ? "send the message" : "edit the message");
         }
     }
 
@@ -237,7 +251,7 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         {
             Debug.WriteLine(ex);
             if (!_disposed)
-                StatusMessage = $"Couldn't send the {what}.";
+                StatusMessage = FriendlyError.For(ex, $"send the {what}");
         }
         finally
         {
@@ -259,7 +273,7 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            StatusMessage = "Sticker not sent.";
+            StatusMessage = FriendlyError.For(ex, "send the sticker");
         }
     }
 
@@ -373,8 +387,36 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            StatusMessage = "Couldn't delete the message.";
+            StatusMessage = FriendlyError.For(ex, "delete the message");
         }
+    }
+
+    [RelayCommand]
+    private void ToggleSearch()
+    {
+        IsSearchOpen = !IsSearchOpen;
+        if (!IsSearchOpen)
+            SearchQuery = string.Empty;
+    }
+
+    partial void OnSearchQueryChanged(string value) => ApplySearch();
+
+    private void ApplySearch()
+    {
+        string query = SearchQuery.Trim();
+        int matches = 0;
+
+        foreach (ChatMessageItem item in Messages)
+        {
+            bool isMatch = item.Matches(query);
+            item.IsShown = isMatch;
+            if (isMatch) matches++;
+        }
+
+        SearchSummary = query.Length == 0 ? string.Empty
+            : matches == 0 ? "No messages found."
+            : matches == 1 ? "1 message found."
+            : $"{matches} messages found.";
     }
 
     [RelayCommand]
@@ -412,7 +454,9 @@ public partial class ChatWindowViewModel : ViewModelBase, IRefreshable
 
     private void Add(ChatMessageItem item)
     {
+        item.IsShown = item.Matches(SearchQuery.Trim());
         Messages.Add(item);
+        OnPropertyChanged(nameof(IsEmpty));
         if (item.IsImage)
             _ = LoadPictureAsync(item);
         else if (item.IsFile)

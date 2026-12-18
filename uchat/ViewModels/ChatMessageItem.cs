@@ -102,6 +102,9 @@ public sealed class ChatMessageItem : INotifyPropertyChanged, IDisposable
 
     public bool CanSaveFile => IsFile && _hasFileInfo && !_isSavingFile;
 
+    private bool _isShown = true;
+    public bool IsShown { get => _isShown; set => SetProperty(ref _isShown, value); }
+
     public bool CanChange => IsMine && !IsDeleted;
 
     public bool CanEdit => CanChange && IsPlainText;
@@ -195,6 +198,20 @@ public sealed class ChatMessageItem : INotifyPropertyChanged, IDisposable
         Bitmap? old = Image;
         Image = null;
         old?.Dispose();
+    }
+
+    public bool Matches(string query)
+    {
+        if (query.Length == 0)
+            return true;
+
+        string searchable = IsSticker ? Sticker!.Caption
+            : IsFile ? FileName
+            : IsPlainText ? Text
+            : string.Empty;
+
+        return searchable.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            SenderName.Contains(query, StringComparison.CurrentCultureIgnoreCase);
     }
 
     private static bool IsOnlyEmoji(string text)

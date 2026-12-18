@@ -106,8 +106,9 @@
           Margin="25"
           Background="#F8FAFC">
 
-        <Grid ColumnDefinitions="Auto,*,Auto"
-              Margin="0,0,0,20">
+        <StackPanel>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto"
+              Margin="0,0,0,12">
 
             <Button Content="← Back"
                     Command="{Binding BackCommand}"
@@ -131,6 +132,17 @@
             </StackPanel>
 
             <Button Grid.Column="2"
+                    Content="🔍"
+                    ToolTip.Tip="Search messages"
+                    Command="{Binding ToggleSearchCommand}"
+                    Background="#E5E7EB"
+                    Foreground="#111827"
+                    CornerRadius="8"
+                    Padding="12,8"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"/>
+
+            <Button Grid.Column="3"
                     Content="+ Add people"
                     IsVisible="{Binding IsGroup}"
                     Command="{Binding AddMembersCommand}"
@@ -141,18 +153,59 @@
                     VerticalAlignment="Center"/>
         </Grid>
 
+        <Grid IsVisible="{Binding IsSearchOpen}"
+              ColumnDefinitions="*,Auto"
+              Margin="0,0,0,12">
+            <TextBox x:Name="SearchBox"
+                     Text="{Binding SearchQuery}"
+                     Watermark="Search in this chat..."
+                     Background="#FFFFFF"
+                     CornerRadius="10">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Escape" Command="{Binding ToggleSearchCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+            <TextBlock Grid.Column="1"
+                       Text="{Binding SearchSummary}"
+                       Foreground="#6B7280"
+                       Margin="10,0,0,0"
+                       VerticalAlignment="Center"/>
+        </Grid>
+        </StackPanel>
+
         <Border Grid.Row="1"
                 Background="#EDF1F5"
                 CornerRadius="16"
                 Padding="15">
 
+            <Panel>
+            <TextBlock Text="Loading messages..."
+                       IsVisible="{Binding IsLoadingHistory}"
+                       Foreground="#6B7280"
+                       FontStyle="Italic"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"/>
+            <StackPanel IsVisible="{Binding IsEmpty}"
+                        Spacing="6"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                <TextBlock Text="👋" FontSize="40" HorizontalAlignment="Center"/>
+                <TextBlock Text="No messages yet"
+                           FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="#111827"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="Say hi, send a sticker or share a picture."
+                           Foreground="#6B7280"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
             <ScrollViewer x:Name="MessagesScroll">
                 <ItemsControl ItemsSource="{Binding Messages}">
 
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ChatMessageItem">
 
-                            <Grid>
+                            <Grid IsVisible="{Binding IsShown}">
                                 <Border IsVisible="{Binding IsMine}"
                                         Background="#D1FAE5"
                                         HorizontalAlignment="Right"
@@ -250,10 +303,12 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
+            </Panel>
         </Border>
 
         <TextBlock Grid.Row="2"
                    Text="{Binding StatusMessage}"
+                   TextWrapping="Wrap"
                    Foreground="#DC2626"
                    Margin="0,8,0,0"/>
 
