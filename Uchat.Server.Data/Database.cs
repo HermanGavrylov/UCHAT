@@ -38,7 +38,8 @@ public sealed class Database
                 username TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 password_hash BLOB NOT NULL,
                 salt BLOB NOT NULL,
-                created_at INTEGER NOT NULL
+                created_at INTEGER NOT NULL,
+                theme TEXT
             );
 
             CREATE TABLE IF NOT EXISTS conversations (
@@ -127,11 +128,38 @@ public sealed class Database
 
             CREATE INDEX IF NOT EXISTS idx_files_conversation
             ON files(conversation_id, created_at);
+
+            CREATE TABLE IF NOT EXISTS group_conversations (
+                conversation_id INTEGER PRIMARY KEY
+                    REFERENCES conversations(id),
+                title TEXT NOT NULL,
+                created_by INTEGER NOT NULL REFERENCES users(id)
+            );
             """;
 
         cmd.ExecuteNonQuery();
 
         MigrateMessageChanges(conn);
+        MigrateUserTheme(conn);
+    }
+
+    private static void MigrateUserTheme(SqliteConnection conn)
+    {
+        using (var check = conn.CreateCommand())
+        {
+            check.CommandText = """
+                SELECT COUNT(*)
+                FROM pragma_table_info('users')
+                WHERE name = 'theme';
+                """;
+
+            if ((long)check.ExecuteScalar()! > 0)
+                return;
+        }
+
+        using var alter = conn.CreateCommand();
+        alter.CommandText = "ALTER TABLE users ADD COLUMN theme TEXT;";
+        alter.ExecuteNonQuery();
     }
 
     private static void MigrateMessageChanges(SqliteConnection conn)

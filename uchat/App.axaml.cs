@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using uchat.ViewModels;
 using uchat.Services;
+using uchat.Themes;
 using uchat.Views;
 
 namespace uchat;
@@ -13,6 +14,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        ThemeManager.ApplyDefault();
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -28,7 +30,8 @@ public partial class App : Application
             var main = new MainViewModel(
                 authService,
                 user => new TcpChatService(connection),
-                reconnectService);
+                reconnectService,
+                fileService);
 
             desktop.MainWindow = new MainWindow
             {

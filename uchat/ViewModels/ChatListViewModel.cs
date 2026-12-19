@@ -2,6 +2,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using uchat.Models;
@@ -13,6 +14,8 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
 {
     private readonly IChatService _chatService;
     private readonly Action<ConversationSummary> _onOpenChat;
+    private readonly Action _onNewGroup;
+    private readonly Action _onOpenSettings;
 
     private int _searchRequestId;
     private int _loadRequestId;
@@ -32,6 +35,11 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
     public ObservableCollection<UserSummary> SearchResults { get; } = new();
     public ObservableCollection<ConversationSummary> Conversations { get; } = new();
 
+    public string Username { get; }
+
+    public string UserInitial =>
+        string.IsNullOrWhiteSpace(Username) ? "?" : Username[..1].ToUpperInvariant();
+
     public bool HasConversations => Conversations.Count > 0;
     public bool ShowNoConversations => !IsLoading && !HasConversations;
     public bool HasSearchResults => SearchResults.Count > 0;
@@ -49,10 +57,18 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
 
     public ChatListViewModel(
         IChatService chatService,
-        Action<ConversationSummary> onOpenChat)
+        Action<ConversationSummary> onOpenChat,
+        Action onNewGroup,
+        string username,
+        Action onOpenSettings)
     {
+        Username = username;
+        _onOpenSettings = onOpenSettings;
         _chatService = chatService;
         _onOpenChat = onOpenChat;
+        _onNewGroup = onNewGroup;
+
+        _chatService.ConversationAdded += OnConversationAdded;
 
         Conversations.CollectionChanged += OnConversationsChanged;
         SearchResults.CollectionChanged += OnSearchResultsChanged;
@@ -87,7 +103,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
             Debug.WriteLine($"LOAD CONVERSATIONS ERROR: {ex}");
 
             if (requestId == _loadRequestId)
-                ChatStatusMessage = "Couldn't load your chats. Check your connection and try again.";
+                ChatStatusMessage = FriendlyError.For(ex, "load your chats");
         }
         finally
         {
@@ -95,6 +111,19 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
                 IsLoading = false;
         }
     }
+
+    [RelayCommand]
+    private void NewGroup() => _onNewGroup();
+
+    [RelayCommand]
+    private void OpenSettings() => _onOpenSettings();
+
+    private void OnConversationAdded(object? sender, ConversationSummary conversation) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (Conversations.All(c => c.ConversationId != conversation.ConversationId))
+                Conversations.Insert(0, conversation);
+        });
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task Search()
@@ -135,7 +164,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
             Debug.WriteLine($"SEARCH ERROR: {ex}");
 
             if (requestId == _searchRequestId)
-                SearchStatusMessage = "Search failed. Check your connection and try again.";
+                SearchStatusMessage = FriendlyError.For(ex, "search");
         }
         finally
         {
@@ -193,7 +222,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         catch (Exception ex)
         {
             Debug.WriteLine($"OPEN CHAT ERROR: {ex}");
-            SearchStatusMessage = "Couldn't open this chat. Please try again.";
+            SearchStatusMessage = FriendlyError.For(ex, "open this chat");
         }
         finally
         {
@@ -215,5 +244,17 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
     {
         OnPropertyChanged(nameof(HasSearchResults));
         OnPropertyChanged(nameof(ShowNoSearchResults));
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _chatService.ConversationAdded -= OnConversationAdded;
+            Conversations.CollectionChanged -= OnConversationsChanged;
+            SearchResults.CollectionChanged -= OnSearchResultsChanged;
+        }
+
+        base.Dispose(disposing);
     }
 }

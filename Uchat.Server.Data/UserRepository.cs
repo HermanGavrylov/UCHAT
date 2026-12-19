@@ -103,6 +103,126 @@ public sealed class UserRepository(Database db)
         return users;
     }
 
+    public const int MinUsernameLength = 3;
+    public const int MaxUsernameLength = 32;
+    public const int MinPasswordLength = 6;
+
+    public const int MaxThemeLength = 32;
+
+    public string? GetTheme(long userId)
+    {
+        using var conn = db.Open();
+        using var cmd = conn.CreateCommand();
+
+        cmd.CommandText = "SELECT theme FROM users WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$id", userId);
+
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public void SetTheme(long userId, string theme)
+    {
+        using var conn = db.Open();
+        using var cmd = conn.CreateCommand();
+
+        cmd.CommandText = "UPDATE users SET theme = $t WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$t", theme);
+        cmd.Parameters.AddWithValue("$id", userId);
+
+        if (cmd.ExecuteNonQuery() == 0)
+            throw new KeyNotFoundException();
+    }
+
+    public string? GetUsername(long userId)
+    {
+        using var conn = db.Open();
+        using var cmd = conn.CreateCommand();
+
+        cmd.CommandText = "SELECT username FROM users WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$id", userId);
+
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public bool ChangeUsername(long userId, string newUsername)
+    {
+        using var conn = db.Open();
+        using var cmd = conn.CreateCommand();
+
+        cmd.CommandText = """
+            UPDATE users
+            SET username = $u
+            WHERE id = $id;
+            """;
+
+        cmd.Parameters.AddWithValue("$u", newUsername);
+        cmd.Parameters.AddWithValue("$id", userId);
+
+        try
+        {
+            if (cmd.ExecuteNonQuery() == 0)
+                throw new KeyNotFoundException();
+
+            return true;
+        }
+        catch (SqliteException e) when (e.SqliteErrorCode == 19)
+        {
+            return false;
+        }
+    }
+
+    public bool ChangePassword(
+        long userId,
+        string currentPassword,
+        string newPassword)
+    {
+        using var conn = db.Open();
+        using var transaction = conn.BeginTransaction();
+
+        using (var select = conn.CreateCommand())
+        {
+            select.Transaction = transaction;
+            select.CommandText = """
+                SELECT password_hash, salt
+                FROM users
+                WHERE id = $id;
+                """;
+            select.Parameters.AddWithValue("$id", userId);
+
+            using var reader = select.ExecuteReader();
+
+            if (!reader.Read())
+                throw new KeyNotFoundException();
+
+            byte[] stored = (byte[])reader["password_hash"];
+            byte[] oldSalt = (byte[])reader["salt"];
+
+            if (!CryptographicOperations.FixedTimeEquals(
+                    stored,
+                    Hash(currentPassword, oldSalt)))
+                return false;
+        }
+
+        byte[] salt = RandomNumberGenerator.GetBytes(16);
+
+        using (var update = conn.CreateCommand())
+        {
+            update.Transaction = transaction;
+            update.CommandText = """
+                UPDATE users
+                SET password_hash = $h, salt = $s
+                WHERE id = $id;
+                """;
+            update.Parameters.AddWithValue("$h", Hash(newPassword, salt));
+            update.Parameters.AddWithValue("$s", salt);
+            update.Parameters.AddWithValue("$id", userId);
+            update.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+        return true;
+    }
+
     private static byte[] Hash(string password, byte[] salt) =>
         Rfc2898DeriveBytes.Pbkdf2(
             password,

@@ -15,7 +15,7 @@ using Uchat.Server.Data;
 
 namespace Uchat.Server.Core.Daemon;
 
-public static class DaemonLauncher
+public static partial class DaemonLauncher
 {
     private const string DaemonEnvVar = "UCHAT_DAEMON";
 
@@ -84,6 +84,7 @@ public static class DaemonLauncher
         _uploads = new();
 
     private sealed class UploadSession(
+        ClientConnection owner,
         long userId,
         long conversationId,
         string fileName,
@@ -92,6 +93,7 @@ public static class DaemonLauncher
         long expectedSize,
         FileStream stream)
     {
+        public ClientConnection Owner { get; } = owner;
         public long UserId { get; } = userId;
         public long ConversationId { get; } = conversationId;
         public string FileName { get; } = fileName;
@@ -179,6 +181,7 @@ public static class DaemonLauncher
         _conversations = new ConversationRepository(db);
         _messages = new MessageRepository(db);
         _files = new FileRepository(db);
+        _groups = new GroupRepository(db);
         _fileStorage = new FileStorage("uploads");
 
         listener.Start();
@@ -261,6 +264,7 @@ public static class DaemonLauncher
         {
             if (conn is not null)
             {
+                await AbortUploadsAsync(conn);
                 RemoveConnection(conn);
                 await conn.DisposeAsync();
             }
@@ -306,8 +310,9 @@ public static class DaemonLauncher
                     conn.Authenticate(id.Value);
                     RegisterConnection(conn);
 
+                    // The theme belongs to the account, so every client gets it back at login
                     return Reply(conn, env, "ok",
-                        new { userId = id.Value });
+                        new { userId = id.Value, theme = _users.GetTheme(id.Value) });
                 }
 
             case "search_users":
@@ -399,6 +404,27 @@ public static class DaemonLauncher
             case "download_file":
                 return HandleDownloadFileAsync(conn, env);
 
+            case "file_info":
+                return HandleFileInfoAsync(conn, env);
+
+            case "create_group":
+                return HandleCreateGroupAsync(conn, env);
+
+            case "add_group_members":
+                return HandleAddGroupMembersAsync(conn, env);
+
+            case "list_members":
+                return HandleListMembersAsync(conn, env);
+
+            case "change_username":
+                return HandleChangeUsernameAsync(conn, env);
+
+            case "change_password":
+                return HandleChangePasswordAsync(conn, env);
+
+            case "set_theme":
+                return HandleSetThemeAsync(conn, env);
+
             case "get_history":
             case "history":
                 {
@@ -487,6 +513,7 @@ public static class DaemonLauncher
                 FileOptions.Asynchronous);
 
             var session = new UploadSession(
+                conn,
                 userId,
                 p.ConversationId,
                 p.FileName,
@@ -547,7 +574,8 @@ public static class DaemonLauncher
         }
 
         if (!_uploads.TryGetValue(p.TransferId, out var session) ||
-            session.UserId != userId)
+            session.UserId != userId ||
+            session.Owner != conn)
         {
             await Reply(conn, env, "error",
                 new { code = "upload_not_found" });
@@ -621,7 +649,8 @@ public static class DaemonLauncher
         }
 
         if (!_uploads.TryGetValue(p.TransferId, out var session) ||
-            session.UserId != userId)
+            session.UserId != userId ||
+            session.Owner != conn)
         {
             await Reply(conn, env, "error",
                 new { code = "upload_not_found" });

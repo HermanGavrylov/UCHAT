@@ -6,6 +6,8 @@ public interface IChatService
 {
     event EventHandler<ChatMessage>? MessageReceived;
     event EventHandler<ChatChange>? MessageChanged;
+    event EventHandler<ConversationSummary>? ConversationAdded;
+    event EventHandler<GroupMembers>? GroupMembersChanged;
 
     Task<IReadOnlyList<UserSummary>> SearchUsersAsync(string query);
     Task<IReadOnlyList<ConversationSummary>> ListConversationsAsync();
@@ -29,4 +31,8 @@ public interface IChatService
         long conversationId,
         long messageId,
         string emoji);
+
+    Task<ConversationSummary> CreateGroupAsync(string title, IReadOnlyList<long> memberIds);
+    Task<GroupMembers> AddGroupMembersAsync(long conversationId, IReadOnlyList<long> userIds);
+    Task<GroupMembers> ListMembersAsync(long conversationId);
 }

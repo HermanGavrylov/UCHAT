@@ -1,0 +1,300 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:uchat.ViewModels"
+             xmlns:t="using:uchat.Themes"
+             x:Class="uchat.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding BackCommand}"/>
+    </UserControl.KeyBindings>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LetterSpacing" Value="1.2"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.message">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.message.error">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        </Style>
+
+        <Style Selector="Button.theme">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.theme:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.theme:pointerover Border.ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="card" Margin="14">
+        <Grid RowDefinitions="Auto,*">
+
+            <Border BorderBrush="{DynamicResource LineBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="18,14">
+                <Grid ColumnDefinitions="Auto,*">
+                    <Button Classes="icon"
+                            Content="←"
+                            ToolTip.Tip="Back to chats (Esc)"
+                            Command="{Binding BackCommand}"/>
+                    <StackPanel Grid.Column="1"
+                                Margin="14,0,0,0"
+                                VerticalAlignment="Center"
+                                Spacing="1">
+                        <TextBlock Text="Settings"
+                                   FontSize="20"
+                                   FontWeight="Bold"
+                                   LetterSpacing="-0.3"/>
+                        <TextBlock Text="Appearance and account"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource MutedBrush}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="900"
+                            Margin="28,24,28,32"
+                            Spacing="28">
+
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="avatar"
+                                Width="64"
+                                Height="64"
+                                BoxShadow="{DynamicResource AccentShadow}"
+                                Background="{Binding Username, Converter={x:Static t:AvatarBrushConverter.Instance}}">
+                            <TextBlock Text="{Binding UserInitial}" FontSize="26"/>
+                        </Border>
+                        <StackPanel Grid.Column="1"
+                                    Margin="16,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                            <TextBlock Text="{Binding Username}"
+                                       FontSize="22"
+                                       FontWeight="Bold"/>
+                            <TextBlock Text="Signed in"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MutedBrush}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="section" Text="THEME"/>
+                            <TextBlock Text="Saved with your account, so it follows you to any computer."
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MutedBrush}"/>
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding Themes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="4"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ThemeOption">
+                                    <Button Classes="theme"
+                                            Margin="0,0,12,0"
+                                            Command="{Binding $parent[ItemsControl].DataContext.SelectThemeCommand}"
+                                            CommandParameter="{Binding}">
+                                        <Panel>
+                                            <Border CornerRadius="20"
+                                                    Padding="2"
+                                                    Background="{Binding AccentBrush}"
+                                                    IsVisible="{Binding IsSelected}"/>
+                                            <Border Classes="ring"
+                                                    CornerRadius="20"
+                                                    Margin="2"
+                                                    BorderThickness="1"
+                                                    BorderBrush="{DynamicResource LineBrush}"
+                                                    Background="{DynamicResource PanelBrush}"
+                                                    Padding="10">
+                                                <StackPanel Spacing="10">
+                                                    <Border Height="96"
+                                                            CornerRadius="14"
+                                                            ClipToBounds="True"
+                                                            Background="{Binding BackgroundBrush}">
+                                                        <StackPanel Margin="10" Spacing="6">
+                                                            <Border Background="{Binding TheirBubbleBrush}"
+                                                                    CornerRadius="9,9,9,3"
+                                                                    Width="70"
+                                                                    Height="18"
+                                                                    HorizontalAlignment="Left"/>
+                                                            <Border Background="{Binding AccentBrush}"
+                                                                    CornerRadius="9,9,3,9"
+                                                                    Width="86"
+                                                                    Height="18"
+                                                                    HorizontalAlignment="Right"/>
+                                                            <Border Background="{Binding TheirBubbleBrush}"
+                                                                    CornerRadius="9,9,9,3"
+                                                                    Width="54"
+                                                                    Height="18"
+                                                                    HorizontalAlignment="Left"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <StackPanel Spacing="1">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       FontWeight="Bold"
+                                                                       FontSize="14"/>
+                                                            <TextBlock Text="{Binding Description}"
+                                                                       FontSize="11"
+                                                                       TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource MutedBrush}"/>
+                                                        </StackPanel>
+                                                        <Border Grid.Column="1"
+                                                                Width="22"
+                                                                Height="22"
+                                                                CornerRadius="11"
+                                                                VerticalAlignment="Top"
+                                                                Background="{Binding AccentBrush}"
+                                                                IsVisible="{Binding IsSelected}">
+                                                            <TextBlock Text="✓"
+                                                                       FontSize="12"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="White"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+                                                        </Border>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+                                        </Panel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding ThemeMessage}"
+                                   Classes="message error"
+                                   IsVisible="{Binding HasThemeMessage}"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="section" Text="ACCOUNT"/>
+
+                        <Grid ColumnDefinitions="*,16,*">
+
+                            <Border Background="{DynamicResource FieldBrush}"
+                                    BorderBrush="{DynamicResource LineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="20"
+                                    Padding="20"
+                                    VerticalAlignment="Top">
+                                <StackPanel Spacing="12">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Username" FontSize="16" FontWeight="Bold"/>
+                                        <TextBlock Text="This is the name people see and find you by."
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="New username"/>
+                                        <TextBox Text="{Binding NewUsername}"
+                                                 Watermark="3 to 32 characters, no spaces"
+                                                 MaxLength="32"
+                                                 Background="{DynamicResource PanelBrush}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding SaveUsernameCommand}"/>
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding UsernameMessage}"
+                                               Classes="message"
+                                               Classes.error="{Binding IsUsernameError}"
+                                               IsVisible="{Binding HasUsernameMessage}"/>
+
+                                    <Button Classes="primary"
+                                            Content="Save username"
+                                            HorizontalAlignment="Left"
+                                            Padding="18,10"
+                                            IsEnabled="{Binding !IsSavingUsername}"
+                                            Command="{Binding SaveUsernameCommand}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2"
+                                    Background="{DynamicResource FieldBrush}"
+                                    BorderBrush="{DynamicResource LineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="20"
+                                    Padding="20"
+                                    VerticalAlignment="Top">
+                                <StackPanel Spacing="12">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Password" FontSize="16" FontWeight="Bold"/>
+                                        <TextBlock Text="Enter your current password to set a new one."
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="Current password"/>
+                                        <TextBox Text="{Binding CurrentPassword}"
+                                                 PasswordChar="●"
+                                                 Background="{DynamicResource PanelBrush}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="New password"/>
+                                        <TextBox Text="{Binding NewPassword}"
+                                                 PasswordChar="●"
+                                                 Watermark="At least 6 characters"
+                                                 Background="{DynamicResource PanelBrush}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="Repeat new password"/>
+                                        <TextBox Text="{Binding ConfirmPassword}"
+                                                 PasswordChar="●"
+                                                 Background="{DynamicResource PanelBrush}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding ChangePasswordCommand}"/>
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding PasswordMessage}"
+                                               Classes="message"
+                                               Classes.error="{Binding IsPasswordError}"
+                                               IsVisible="{Binding HasPasswordMessage}"/>
+
+                                    <Button Classes="primary"
+                                            Content="Change password"
+                                            HorizontalAlignment="Left"
+                                            Padding="18,10"
+                                            IsEnabled="{Binding !IsSavingPassword}"
+                                            Command="{Binding ChangePasswordCommand}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using uchat.Models;
 
 namespace uchat.Services;
 
@@ -10,6 +11,10 @@ public interface IFileService
         long conversationId,
         string filePath,
         string contentType = "application/octet-stream",
+        CancellationToken cancellationToken = default);
+
+    Task<FileDetails> GetInfoAsync(
+        long fileId,
         CancellationToken cancellationToken = default);
 
     Task DownloadAsync(
