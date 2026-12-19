@@ -145,8 +145,6 @@ public sealed class Database
         MigrateLastRead(conn);
     }
 
-    // Older databases have no read marker. Add it and mark everything already
-    // there as read, so an upgrade does not light up every chat at once.
     private static void MigrateLastRead(SqliteConnection conn)
     {
         using (var check = conn.CreateCommand())

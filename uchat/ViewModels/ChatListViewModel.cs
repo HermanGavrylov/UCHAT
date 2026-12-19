@@ -126,8 +126,6 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
                 Conversations.Insert(0, conversation);
         });
 
-    // The server only pushes messages written by other people, so each one
-    // is a new unread message for a chat in this list
     private void OnMessageReceived(object? sender, ChatMessage message) =>
         Dispatcher.UIThread.Post(() =>
         {
@@ -142,8 +140,6 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
                 }
             }
 
-            // A chat we don't have yet (someone wrote to us first), or the list
-            // is still loading and may or may not count this message: ask the server
             if (index < 0 || IsLoading)
             {
                 _ = LoadConversationsAsync();

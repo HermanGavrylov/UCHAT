@@ -117,7 +117,6 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnSignedIn(AuthenticatedUser user)
     {
-        // Each account has its own theme, saved on the server
         ThemeManager.Apply(ThemeManager.Find(user.Theme) ?? AppThemes.All[0]);
         ShowChatList(user);
     }
@@ -155,7 +154,6 @@ public partial class MainViewModel : ViewModelBase
 
     private void ShowChatWindow(ConversationSummary conversation)
     {
-        // Store it without the unread count: that number is only for the chat list
         conversation = conversation with { UnreadCount = 0 };
         _knownConversations[conversation.ConversationId] = conversation;
         HideToast();
@@ -172,8 +170,6 @@ public partial class MainViewModel : ViewModelBase
             () => ShowAddMembers(conversation)));
     }
 
-    // Marks the chat read once more before the list loads, so messages that
-    // arrived while it was open don't show up as unread
     private async Task BackToChatListAsync(long conversationId)
     {
         await MarkReadAsync(conversationId);
@@ -190,7 +186,6 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            // Not worth bothering the user: the chat just stays highlighted
             Debug.WriteLine($"MARK READ ERROR: {ex}");
         }
     }
@@ -229,7 +224,6 @@ public partial class MainViewModel : ViewModelBase
         if (CurrentViewModel is ChatWindowViewModel chat &&
             chat.ConversationId == message.ConversationId)
         {
-            // The user is looking at this chat, so the message is already read
             await MarkReadAsync(message.ConversationId);
             return;
         }

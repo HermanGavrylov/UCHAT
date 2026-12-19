@@ -310,7 +310,6 @@ public static partial class DaemonLauncher
                     conn.Authenticate(id.Value);
                     RegisterConnection(conn);
 
-                    // The theme belongs to the account, so every client gets it back at login
                     return Reply(conn, env, "ok",
                         new { userId = id.Value, theme = _users.GetTheme(id.Value) });
                 }

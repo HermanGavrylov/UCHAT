@@ -6,7 +6,6 @@ namespace Uchat.Server.Core.Daemon;
 
 public static partial class DaemonLauncher
 {
-    // The client calls this when it shows a chat, so that chat stops counting as unread
     private static async Task HandleMarkReadAsync(
         ClientConnection conn,
         Envelope env)

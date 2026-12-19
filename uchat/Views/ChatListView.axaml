@@ -7,7 +7,6 @@
              x:DataType="vm:ChatListViewModel">
 
     <UserControl.Styles>
-        <!-- Chats with unread messages get a tinted row, a bold name and an accent subtitle -->
         <Style Selector="Border.chatRow">
             <Setter Property="CornerRadius" Value="16"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -189,7 +188,6 @@
                                                        FontSize="12"/>
                                         </StackPanel>
 
-                                        <!-- Unread counter -->
                                         <Border Grid.Column="2"
                                                 IsVisible="{Binding HasUnread}"
                                                 Background="{DynamicResource AccentGradientBrush}"
@@ -242,7 +240,6 @@
             </Grid>
         </Border>
 
-        <!-- Welcome area -->
         <Border Grid.Column="1" Classes="card" Margin="14,0,0,0">
             <StackPanel HorizontalAlignment="Center"
                         VerticalAlignment="Center"

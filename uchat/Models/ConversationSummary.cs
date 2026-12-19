@@ -13,7 +13,6 @@ public sealed record ConversationSummary(
 
     public bool HasUnread => UnreadCount > 0;
 
-    // Keeps the badge small when a chat has piled up a lot of messages
     public string UnreadBadge => UnreadCount > 99 ? "99+" : UnreadCount.ToString();
 
     public string Subtitle => UnreadCount switch

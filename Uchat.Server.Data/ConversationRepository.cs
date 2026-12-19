@@ -116,8 +116,6 @@ public sealed class ConversationRepository(Database db)
         return conversationId;
     }
 
-    // Moves the user's read marker to the newest message in the chat.
-    // Returns false when the user is not a member of that chat.
     public bool MarkRead(long conversationId, long userId)
     {
         using var conn = db.Open();
