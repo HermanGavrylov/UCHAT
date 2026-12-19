@@ -116,6 +116,32 @@ public sealed class ConversationRepository(Database db)
         return conversationId;
     }
 
+    // Moves the user's read marker to the newest message in the chat.
+    // Returns false when the user is not a member of that chat.
+    public bool MarkRead(long conversationId, long userId)
+    {
+        using var conn = db.Open();
+        using var cmd = conn.CreateCommand();
+
+        cmd.CommandText = """
+            UPDATE conversation_members
+            SET last_read_message_id = MAX(
+                last_read_message_id,
+                COALESCE((
+                    SELECT MAX(id)
+                    FROM messages
+                    WHERE conversation_id = $conversationId
+                ), 0))
+            WHERE conversation_id = $conversationId
+              AND user_id = $userId;
+            """;
+
+        cmd.Parameters.AddWithValue("$conversationId", conversationId);
+        cmd.Parameters.AddWithValue("$userId", userId);
+
+        return cmd.ExecuteNonQuery() > 0;
+    }
+
     public List<ConversationSummaryDto> ListConversations(long userId)
     {
         using var conn = db.Open();
@@ -125,7 +151,15 @@ public sealed class ConversationRepository(Database db)
             SELECT
                 c.id,
                 other.username,
-                0 AS is_group
+                0 AS is_group,
+                (
+                    SELECT COUNT(*)
+                    FROM messages m
+                    WHERE m.conversation_id = c.id
+                      AND m.id > mine.last_read_message_id
+                      AND m.sender_id != $userId
+                      AND m.deleted = 0
+                ) AS unread_count
             FROM conversations c
             INNER JOIN conversation_members mine
                 ON mine.conversation_id = c.id
@@ -150,7 +184,15 @@ public sealed class ConversationRepository(Database db)
             SELECT
                 g.conversation_id,
                 g.title,
-                1 AS is_group
+                1 AS is_group,
+                (
+                    SELECT COUNT(*)
+                    FROM messages m
+                    WHERE m.conversation_id = g.conversation_id
+                      AND m.id > mine.last_read_message_id
+                      AND m.sender_id != $userId
+                      AND m.deleted = 0
+                ) AS unread_count
             FROM group_conversations g
             INNER JOIN conversation_members mine
                 ON mine.conversation_id = g.conversation_id
@@ -170,7 +212,8 @@ public sealed class ConversationRepository(Database db)
             conversations.Add(new ConversationSummaryDto(
                 reader.GetInt64(0),
                 reader.GetString(1),
-                reader.GetInt64(2) == 1));
+                reader.GetInt64(2) == 1,
+                reader.GetInt32(3)));
         }
 
         return conversations;
@@ -180,4 +223,5 @@ public sealed class ConversationRepository(Database db)
 public sealed record ConversationSummaryDto(
     long ConversationId,
     string Title,
-    bool IsGroup = false);
+    bool IsGroup = false,
+    int UnreadCount = 0);

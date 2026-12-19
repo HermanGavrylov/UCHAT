@@ -50,6 +50,7 @@ public sealed class Database
             CREATE TABLE IF NOT EXISTS conversation_members (
                 conversation_id INTEGER NOT NULL REFERENCES conversations(id),
                 user_id INTEGER NOT NULL REFERENCES users(id),
+                last_read_message_id INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (conversation_id, user_id)
             );
 
@@ -141,6 +142,38 @@ public sealed class Database
 
         MigrateMessageChanges(conn);
         MigrateUserTheme(conn);
+        MigrateLastRead(conn);
+    }
+
+    // Older databases have no read marker. Add it and mark everything already
+    // there as read, so an upgrade does not light up every chat at once.
+    private static void MigrateLastRead(SqliteConnection conn)
+    {
+        using (var check = conn.CreateCommand())
+        {
+            check.CommandText = """
+                SELECT COUNT(*)
+                FROM pragma_table_info('conversation_members')
+                WHERE name = 'last_read_message_id';
+                """;
+
+            if ((long)check.ExecuteScalar()! > 0)
+                return;
+        }
+
+        using var alter = conn.CreateCommand();
+        alter.CommandText = """
+            ALTER TABLE conversation_members
+            ADD COLUMN last_read_message_id INTEGER NOT NULL DEFAULT 0;
+
+            UPDATE conversation_members
+            SET last_read_message_id = COALESCE((
+                SELECT MAX(m.id)
+                FROM messages m
+                WHERE m.conversation_id = conversation_members.conversation_id
+            ), 0);
+            """;
+        alter.ExecuteNonQuery();
     }
 
     private static void MigrateUserTheme(SqliteConnection conn)

@@ -425,6 +425,9 @@ public static partial class DaemonLauncher
             case "set_theme":
                 return HandleSetThemeAsync(conn, env);
 
+            case "mark_read":
+                return HandleMarkReadAsync(conn, env);
+
             case "get_history":
             case "history":
                 {

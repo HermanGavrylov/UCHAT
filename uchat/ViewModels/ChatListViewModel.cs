@@ -69,6 +69,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         _onNewGroup = onNewGroup;
 
         _chatService.ConversationAdded += OnConversationAdded;
+        _chatService.MessageReceived += OnMessageReceived;
 
         Conversations.CollectionChanged += OnConversationsChanged;
         SearchResults.CollectionChanged += OnSearchResultsChanged;
@@ -123,6 +124,37 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         {
             if (Conversations.All(c => c.ConversationId != conversation.ConversationId))
                 Conversations.Insert(0, conversation);
+        });
+
+    // The server only pushes messages written by other people, so each one
+    // is a new unread message for a chat in this list
+    private void OnMessageReceived(object? sender, ChatMessage message) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            int index = -1;
+
+            for (int i = 0; i < Conversations.Count; i++)
+            {
+                if (Conversations[i].ConversationId == message.ConversationId)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            // A chat we don't have yet (someone wrote to us first), or the list
+            // is still loading and may or may not count this message: ask the server
+            if (index < 0 || IsLoading)
+            {
+                _ = LoadConversationsAsync();
+                return;
+            }
+
+            ConversationSummary conversation = Conversations[index];
+            Conversations[index] = conversation with
+            {
+                UnreadCount = conversation.UnreadCount + 1
+            };
         });
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -251,6 +283,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         if (disposing)
         {
             _chatService.ConversationAdded -= OnConversationAdded;
+            _chatService.MessageReceived -= OnMessageReceived;
             Conversations.CollectionChanged -= OnConversationsChanged;
             SearchResults.CollectionChanged -= OnSearchResultsChanged;
         }

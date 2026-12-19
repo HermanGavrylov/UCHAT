@@ -6,6 +6,30 @@
              x:Class="uchat.Views.ChatListView"
              x:DataType="vm:ChatListViewModel">
 
+    <UserControl.Styles>
+        <!-- Chats with unread messages get a tinted row, a bold name and an accent subtitle -->
+        <Style Selector="Border.chatRow">
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Border.chatRow.unread">
+            <Setter Property="Background" Value="{DynamicResource ChipBrush}"/>
+        </Style>
+        <Style Selector="Border.chatRow TextBlock.chatTitle">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Border.chatRow.unread TextBlock.chatTitle">
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="Border.chatRow TextBlock.chatSubtitle">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+        </Style>
+        <Style Selector="Border.chatRow.unread TextBlock.chatSubtitle">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Styles>
+
     <Grid ColumnDefinitions="350,*" Margin="14">
 
         <Border Grid.Column="0" Classes="card" Padding="18">
@@ -131,38 +155,59 @@
                              SelectedItem="{Binding SelectedConversation}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="m:ConversationSummary">
-                                <Grid ColumnDefinitions="Auto,*" Margin="10">
-                                    <Border Classes="avatar"
-                                            Width="42"
-                                            Height="42"
-                                            Background="{Binding Title, Converter={x:Static t:AvatarBrushConverter.Instance}}">
-                                        <TextBlock Text="{Binding Initial}" FontSize="16"/>
-                                    </Border>
+                                <Border Classes="chatRow"
+                                        Classes.unread="{Binding HasUnread}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="10">
+                                        <Border Classes="avatar"
+                                                Width="42"
+                                                Height="42"
+                                                Background="{Binding Title, Converter={x:Static t:AvatarBrushConverter.Instance}}">
+                                            <TextBlock Text="{Binding Initial}" FontSize="16"/>
+                                        </Border>
 
-                                    <StackPanel Grid.Column="1"
-                                                VerticalAlignment="Center"
-                                                Margin="12,0,0,0"
-                                                Spacing="3">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <TextBlock Text="{Binding Title}"
-                                                       FontWeight="SemiBold"
-                                                       FontSize="14"/>
-                                            <Border IsVisible="{Binding IsGroup}"
-                                                    Background="{DynamicResource ChipBrush}"
-                                                    CornerRadius="8"
-                                                    Padding="7,1"
-                                                    VerticalAlignment="Center">
-                                                <TextBlock Text="group"
-                                                           FontSize="10"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentTextBrush}"/>
-                                            </Border>
+                                        <StackPanel Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Margin="12,0,0,0"
+                                                    Spacing="3">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Classes="chatTitle"
+                                                           Text="{Binding Title}"
+                                                           FontSize="14"/>
+                                                <Border IsVisible="{Binding IsGroup}"
+                                                        Background="{DynamicResource ChipBrush}"
+                                                        CornerRadius="8"
+                                                        Padding="7,1"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="group"
+                                                               FontSize="10"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentTextBrush}"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Classes="chatSubtitle"
+                                                       Text="{Binding Subtitle}"
+                                                       FontSize="12"/>
                                         </StackPanel>
-                                        <TextBlock Text="Open conversation"
-                                                   Foreground="{DynamicResource MutedBrush}"
-                                                   FontSize="12"/>
-                                    </StackPanel>
-                                </Grid>
+
+                                        <!-- Unread counter -->
+                                        <Border Grid.Column="2"
+                                                IsVisible="{Binding HasUnread}"
+                                                Background="{DynamicResource AccentGradientBrush}"
+                                                MinWidth="22"
+                                                Height="22"
+                                                CornerRadius="11"
+                                                Padding="7,0"
+                                                Margin="8,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding UnreadBadge}"
+                                                       FontSize="11"
+                                                       FontWeight="Bold"
+                                                       Foreground="White"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

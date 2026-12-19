@@ -155,8 +155,12 @@ public partial class MainViewModel : ViewModelBase
 
     private void ShowChatWindow(ConversationSummary conversation)
     {
+        // Store it without the unread count: that number is only for the chat list
+        conversation = conversation with { UnreadCount = 0 };
         _knownConversations[conversation.ConversationId] = conversation;
         HideToast();
+
+        _ = MarkReadAsync(conversation.ConversationId);
 
         NavigateTo(new ChatWindowViewModel(
             _chatService!,
@@ -164,8 +168,31 @@ public partial class MainViewModel : ViewModelBase
             _imageCache,
             conversation,
             _currentUser!,
-            () => ShowChatList(_currentUser!),
+            () => _ = BackToChatListAsync(conversation.ConversationId),
             () => ShowAddMembers(conversation)));
+    }
+
+    // Marks the chat read once more before the list loads, so messages that
+    // arrived while it was open don't show up as unread
+    private async Task BackToChatListAsync(long conversationId)
+    {
+        await MarkReadAsync(conversationId);
+
+        if (_currentUser is not null)
+            ShowChatList(_currentUser);
+    }
+
+    private async Task MarkReadAsync(long conversationId)
+    {
+        try
+        {
+            await _chatService!.MarkReadAsync(conversationId);
+        }
+        catch (Exception ex)
+        {
+            // Not worth bothering the user: the chat just stays highlighted
+            Debug.WriteLine($"MARK READ ERROR: {ex}");
+        }
     }
 
     private void ShowCreateGroup()
@@ -202,6 +229,8 @@ public partial class MainViewModel : ViewModelBase
         if (CurrentViewModel is ChatWindowViewModel chat &&
             chat.ConversationId == message.ConversationId)
         {
+            // The user is looking at this chat, so the message is already read
+            await MarkReadAsync(message.ConversationId);
             return;
         }
 
