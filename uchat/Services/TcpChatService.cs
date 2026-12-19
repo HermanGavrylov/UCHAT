@@ -65,6 +65,9 @@ public sealed class TcpChatService : IChatService, IDisposable
         return MessageDto.FromJson(body).ToModel();
     }
 
+    public Task MarkReadAsync(long conversationId) =>
+        RequestAsync("mark_read", new { conversationId });
+
     public async Task<IReadOnlyList<ChatChange>> GetHistoryAsync(
         long conversationId,
         long afterSeq)

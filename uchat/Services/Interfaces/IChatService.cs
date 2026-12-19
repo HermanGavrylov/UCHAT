@@ -13,6 +13,7 @@ public interface IChatService
     Task<IReadOnlyList<ConversationSummary>> ListConversationsAsync();
     Task<ConversationSummary> OpenConversationAsync(long userId);
     Task<ChatMessage> SendMessageAsync(long conversationId, string text);
+    Task MarkReadAsync(long conversationId);
 
     Task<IReadOnlyList<ChatChange>> GetHistoryAsync(
         long conversationId,

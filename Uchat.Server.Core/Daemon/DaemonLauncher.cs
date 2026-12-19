@@ -310,7 +310,6 @@ public static partial class DaemonLauncher
                     conn.Authenticate(id.Value);
                     RegisterConnection(conn);
 
-                    // The theme belongs to the account, so every client gets it back at login
                     return Reply(conn, env, "ok",
                         new { userId = id.Value, theme = _users.GetTheme(id.Value) });
                 }
@@ -424,6 +423,9 @@ public static partial class DaemonLauncher
 
             case "set_theme":
                 return HandleSetThemeAsync(conn, env);
+
+            case "mark_read":
+                return HandleMarkReadAsync(conn, env);
 
             case "get_history":
             case "history":

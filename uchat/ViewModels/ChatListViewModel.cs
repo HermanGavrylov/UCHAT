@@ -69,6 +69,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         _onNewGroup = onNewGroup;
 
         _chatService.ConversationAdded += OnConversationAdded;
+        _chatService.MessageReceived += OnMessageReceived;
 
         Conversations.CollectionChanged += OnConversationsChanged;
         SearchResults.CollectionChanged += OnSearchResultsChanged;
@@ -123,6 +124,33 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         {
             if (Conversations.All(c => c.ConversationId != conversation.ConversationId))
                 Conversations.Insert(0, conversation);
+        });
+
+    private void OnMessageReceived(object? sender, ChatMessage message) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            int index = -1;
+
+            for (int i = 0; i < Conversations.Count; i++)
+            {
+                if (Conversations[i].ConversationId == message.ConversationId)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            if (index < 0 || IsLoading)
+            {
+                _ = LoadConversationsAsync();
+                return;
+            }
+
+            ConversationSummary conversation = Conversations[index];
+            Conversations[index] = conversation with
+            {
+                UnreadCount = conversation.UnreadCount + 1
+            };
         });
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -251,6 +279,7 @@ public partial class ChatListViewModel : ViewModelBase, IRefreshable
         if (disposing)
         {
             _chatService.ConversationAdded -= OnConversationAdded;
+            _chatService.MessageReceived -= OnMessageReceived;
             Conversations.CollectionChanged -= OnConversationsChanged;
             SearchResults.CollectionChanged -= OnSearchResultsChanged;
         }

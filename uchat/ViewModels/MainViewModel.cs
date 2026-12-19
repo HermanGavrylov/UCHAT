@@ -117,7 +117,6 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnSignedIn(AuthenticatedUser user)
     {
-        // Each account has its own theme, saved on the server
         ThemeManager.Apply(ThemeManager.Find(user.Theme) ?? AppThemes.All[0]);
         ShowChatList(user);
     }
@@ -155,8 +154,11 @@ public partial class MainViewModel : ViewModelBase
 
     private void ShowChatWindow(ConversationSummary conversation)
     {
+        conversation = conversation with { UnreadCount = 0 };
         _knownConversations[conversation.ConversationId] = conversation;
         HideToast();
+
+        _ = MarkReadAsync(conversation.ConversationId);
 
         NavigateTo(new ChatWindowViewModel(
             _chatService!,
@@ -164,8 +166,28 @@ public partial class MainViewModel : ViewModelBase
             _imageCache,
             conversation,
             _currentUser!,
-            () => ShowChatList(_currentUser!),
+            () => _ = BackToChatListAsync(conversation.ConversationId),
             () => ShowAddMembers(conversation)));
+    }
+
+    private async Task BackToChatListAsync(long conversationId)
+    {
+        await MarkReadAsync(conversationId);
+
+        if (_currentUser is not null)
+            ShowChatList(_currentUser);
+    }
+
+    private async Task MarkReadAsync(long conversationId)
+    {
+        try
+        {
+            await _chatService!.MarkReadAsync(conversationId);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"MARK READ ERROR: {ex}");
+        }
     }
 
     private void ShowCreateGroup()
@@ -202,6 +224,7 @@ public partial class MainViewModel : ViewModelBase
         if (CurrentViewModel is ChatWindowViewModel chat &&
             chat.ConversationId == message.ConversationId)
         {
+            await MarkReadAsync(message.ConversationId);
             return;
         }
 
