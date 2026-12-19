@@ -324,4 +324,4 @@ public partial class MainViewModel : ViewModelBase
 
         base.Dispose(disposing);
     }
-}
+}
